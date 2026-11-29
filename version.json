@@ -1,5 +1,5 @@
 {
-  "version": "3.0.1",
+  "version": "3.1.0",
   "download_url": "https://github.com/2remind/pdf_helper/releases/latest",
-  "notes": "- GitHub 계정 이름 변경에 따른 업데이트 확인·다운로드 주소 갱신"
+  "notes": "- 페이지 미리보기: 처음 화면에서 한 줄에 3쪽, 비율(50~200%)에 따라 한 줄 쪽수가 달라지고 숫자로 직접 입력 가능\n- PDF 파일 목록 접기·펼치기 추가, 왼쪽 메뉴 폭 축소\n- 크게 볼 때 선명도 개선, 쪽수가 많아도 끝까지 스크롤"
 }

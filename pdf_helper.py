@@ -5,7 +5,8 @@ PDF 도우미
  1) 합치기 · 분리하기 · 회전하기
      · 여러 PDF를 목록에 담고(추가/삭제/순서 변경), 모든 페이지를 미리보기로 확인
      · 미리보기에서 페이지를 끌어서 순서 바꾸기 (체크한 여러 쪽을 한꺼번에 끌어 옮길 수 있음)
-     · 미리보기 그림 크기를 슬라이더로 조절
+     · 미리보기 그림 크기를 슬라이더로 조절하거나 비율(50~200%)을 직접 입력 (작게 하면 한 줄에 더 많은 쪽이 보임)
+     · 파일 목록을 접어서 미리보기 화면을 넓힐 수 있음
      · 페이지 삭제
      · [NEW] 체크한 페이지를 왼쪽 90° / 오른쪽 90° / 180° 로 회전 (애니메이션 없이 바로 미리보기에 반영)
        (회전한 상태 그대로 저장·낱장 분리에 반영되며, 원래 'PDF 회전하기' 메뉴는 이 화면으로 합쳐졌습니다)
@@ -41,6 +42,7 @@ PDF 도우미
 """
 import io
 import json
+import math
 import os
 import re
 import shutil
@@ -73,7 +75,7 @@ ROTATE_OPS = {90: _T.ROTATE_270, 180: _T.ROTATE_180, 270: _T.ROTATE_90}
 # ▼ 업데이트 확인 설정 (주무관님이 수정하실 부분) ▼
 # ============================================================
 # 현재 프로그램의 버전 (exe를 새로 만들 때마다 이 숫자를 올려주세요)
-CURRENT_VERSION = "3.0.1"
+CURRENT_VERSION = "3.1.0"
 
 # 최신 버전 정보(version.json)가 있는 위치
 # 방법 A) 인터넷 주소 (예: GitHub)
@@ -957,14 +959,21 @@ class ExtractPage(BasePage):
     왼쪽: PDF 파일 목록 / 오른쪽: 모든 페이지 미리보기(끌어서 순서 변경, 삭제, 회전, 크기 조절)
     self.pages 의 각 항목은 {"path": 원본 파일, "no": 원본의 몇 번째 쪽(0부터),
                            "cell": 미리보기 칸, "cap": 설명 글자, "var": 체크 상태,
-                           "lbl": 그림이 들어가는 글자판, "img": 지금 보이는 그림,
-                           "dims": 가장 크게 볼 때의 그림 크기, "rot": 시계 방향 회전 각도(0/90/180/270)} 입니다.
-    self.pages 의 순서가 곧 저장될 페이지 순서입니다."""
-    # 미리보기 그림은 가장 크게 볼 때(MAX_W) 기준으로 한 번만 만들어 두고,
-    # 슬라이더로 크기를 바꿀 때는 이 그림을 줄이거나 늘려 보여줍니다. (다시 만들지 않아 빠름)
+                           "box": 그림 자리(크기 고정), "lbl": 그림이 들어가는 글자판,
+                           "photo": 지금 올라가 있는 그림(화면 근처가 아니면 None), "photo_key": 그 그림의 (크기, 회전),
+                           "dims": 작은 보관용 그림의 크기, "rot": 시계 방향 회전 각도(0/90/180/270),
+                           "win": 스크롤 영역에 올려 둔 번호, "span": 놓인 줄의 (위, 아래) 위치} 입니다.
+    self.pages 의 순서가 곧 저장될 페이지 순서입니다.
+
+    ★ 미리보기 영역은 칸을 캔버스에 직접 올립니다. (틀 하나에 모두 담는 방식은 높이가 약 32,000픽셀을
+       넘으면 뒤쪽이 빈 화면으로 나와, 크게 보면서 쪽이 많을 때 문제가 됩니다.)"""
+    # 작은 미리보기 그림은 파일을 추가할 때 한 번만 만들어 보관합니다. 이보다 크게 볼 때는 선명하도록
+    # 원본에서 다시 만들되, 화면에 보이는 쪽과 그 근처만 만듭니다. (메모리와 시간 절약)
     RENDER_W, RENDER_H = 180, 252
-    MIN_W, MAX_W, DEFAULT_W = 60, 180, 100
+    DEFAULT_W = 150                                  # 100%일 때 그림 가로 크기 (처음 창 크기에서 한 줄에 3장)
+    MIN_PCT, MAX_PCT, DEFAULT_PCT = 50, 200, 100    # 미리보기 비율(%) 조절 범위
     C_NORMAL, C_DRAG, C_TARGET = "#F6F7FA", "#BBD7F2", "#FFE7A3"
+    C_BLANK = "#E5E8EE"                              # 그림을 만들기 전 빈자리 색
 
     def __init__(self, master, app):
         super().__init__(master, app, "PDF 합치기 · 분리하기 · 회전하기",
@@ -976,11 +985,13 @@ class ExtractPage(BasePage):
         self.file_colors = {}   # 파일 -> 색깔 띠
         self.color_no = 0
         self.thumb_w = self.DEFAULT_W   # 지금 보여주는 미리보기 칸의 가로 크기
-        self.grid_px = 0                # 미리보기 영역의 현재 가로 폭 (실제 화면 픽셀, 칸 개수 계산용)
+        self.thumb_pct = self.DEFAULT_PCT  # 지금 미리보기 비율(%)
         self.cols = 4
+        self.content_h = 0              # 미리보기 칸을 모두 늘어놓았을 때의 전체 높이
         self.drag = None
         self._relayout_job = None
         self._size_job = None
+        self._img_job = None
 
         # 아래쪽 저장 버튼 (먼저 배치해 두어야 창이 작아져도 가려지지 않음)
         bottom = ctk.CTkFrame(self, fg_color="transparent")
@@ -1002,19 +1013,29 @@ class ExtractPage(BasePage):
         body = ctk.CTkFrame(self, fg_color="transparent")
         body.pack(fill="both", expand=True, padx=28)
 
-        # ── 왼쪽: 파일 목록 ──
+        # ── 왼쪽: 파일 목록 (접으면 좁은 '펼치기' 띠만 남아 미리보기가 넓어짐) ──
         left = ctk.CTkFrame(body, fg_color="transparent", width=330)
         left.pack(side="left", fill="y")
         left.pack_propagate(False)
-        ctk.CTkLabel(left, text="① PDF 파일 목록", anchor="w",
-                     font=ctk.CTkFont(size=14, weight="bold")).pack(fill="x", pady=(0, 6))
+        self.files_panel = left
+        head = ctk.CTkFrame(left, fg_color="transparent")
+        head.pack(fill="x", pady=(0, 6))
+        ctk.CTkLabel(head, text="① PDF 파일 목록", anchor="w",
+                     font=ctk.CTkFont(size=14, weight="bold")).pack(side="left")
+        self.hide_button = ctk.CTkButton(head, text="◀ 접기", width=70, height=24, fg_color="#8A94A6",
+                                         command=lambda: self.set_files_visible(False))
+        self.hide_button.pack(side="right")
         self.fl = FileList(left, [("PDF 파일", "*.pdf")], exts={".pdf"}, unique=True,
                            on_change=self.on_files_changed, delete_needs_focus=True)
         self.fl.pack(fill="both", expand=True)
+        # 접었을 때 대신 보이는 띠 (지금은 배치하지 않고 만들어만 둠)
+        self.show_button = ctk.CTkButton(body, text="▶\n\n파\n일\n목\n록", width=34, fg_color="#8A94A6",
+                                         command=lambda: self.set_files_visible(True))
 
         # ── 오른쪽: 페이지 미리보기 ──
         right = ctk.CTkFrame(body, fg_color="transparent")
         right.pack(side="left", fill="both", expand=True, padx=(14, 0))
+        self.preview_panel = right
         ctk.CTkLabel(right, text="② 페이지 미리보기  (끌어서 순서 변경 · 체크한 쪽은 함께 이동·회전)", anchor="w",
                      font=ctk.CTkFont(size=14, weight="bold")).pack(fill="x")
 
@@ -1056,27 +1077,40 @@ class ExtractPage(BasePage):
         ctk.CTkLabel(r3, text="미리보기 크기").pack(side="left")
         ctk.CTkLabel(r3, text="작게", text_color="#667085",
                      font=ctk.CTkFont(size=11)).pack(side="left", padx=(8, 2))
-        self.size_slider = ctk.CTkSlider(r3, from_=self.MIN_W, to=self.MAX_W, width=170,
-                                         number_of_steps=(self.MAX_W - self.MIN_W) // 10,
+        self.size_slider = ctk.CTkSlider(r3, from_=self.MIN_PCT, to=self.MAX_PCT, width=200,
+                                         number_of_steps=self.MAX_PCT - self.MIN_PCT,
                                          command=self.on_size_slider)
-        self.size_slider.set(self.DEFAULT_W)
+        self.size_slider.set(self.DEFAULT_PCT)
         self.size_slider.pack(side="left")
         ctk.CTkLabel(r3, text="크게", text_color="#667085",
                      font=ctk.CTkFont(size=11)).pack(side="left", padx=(2, 8))
-        self.size_label = ctk.CTkLabel(r3, text="100%", text_color="#667085", width=44, anchor="w")
-        self.size_label.pack(side="left")
+        # 비율을 숫자로 직접 입력 (Enter 를 누르거나 다른 입력칸으로 옮기면 적용)
+        self.size_entry = ctk.CTkEntry(r3, width=48, justify="right")
+        self.size_entry.pack(side="left")
+        self.size_entry.insert(0, str(self.DEFAULT_PCT))
+        for key in ("<Return>", "<KP_Enter>", "<FocusOut>"):
+            self.size_entry.bind(key, self.apply_size_entry)
+        ctk.CTkLabel(r3, text="%", text_color="#667085").pack(side="left", padx=(3, 0))
 
         self.info = ctk.CTkLabel(right, text="", anchor="w", text_color="#667085")
         self.info.pack(fill="x")
 
-        self.grid_frame = ctk.CTkScrollableFrame(right, fg_color="white", corner_radius=10)
-        self.grid_frame.pack(fill="both", expand=True, pady=(4, 0))
+        view = ctk.CTkFrame(right, fg_color="white", corner_radius=10)
+        view.pack(fill="both", expand=True, pady=(4, 0))
+        self.cv = tk.Canvas(view, bg="white", bd=0, highlightthickness=0, yscrollincrement=1,
+                            width=100, height=100)
+        sb = ctk.CTkScrollbar(view, command=self.cv.yview)
+
+        def on_scroll(first, last):
+            sb.set(first, last)
+            self._schedule_images()  # 새로 보이게 된 쪽의 그림을 만듦
+
+        self.cv.configure(yscrollcommand=on_scroll)
+        sb.pack(side="right", fill="y", padx=(0, 3), pady=6)
+        self.cv.pack(side="left", fill="both", expand=True, padx=(6, 2), pady=8)
         # 창 크기에 맞춰 한 줄에 보이는 칸 수를 자동으로 조절합니다.
-        # ★ 실제로 그림이 보이는 '캔버스'의 폭을 기준으로 삼습니다. (바깥 틀의 폭은 실제 보이는 폭과 다를 수 있음)
-        try:
-            self.grid_frame._parent_canvas.bind("<Configure>", self._on_resize, add="+")
-        except Exception:
-            self.grid_frame.bind("<Configure>", self._on_resize, add="+")
+        self.cv.bind("<Configure>", self._on_resize)
+        self.cv.bind_all("<MouseWheel>", self._on_wheel, add="+")
 
         self.update_info()
         self.enable_drop()
@@ -1155,30 +1189,89 @@ class ExtractPage(BasePage):
             img = img.resize((max(1, round(img.width * s)), max(1, round(img.height * s))), Image.BILINEAR)
         return img
 
-    def _ctk_image(self, img):
-        """PIL 그림을 지금 슬라이더 크기에 맞는 화면용 그림으로 만듭니다."""
-        f = self.thumb_w / self.RENDER_W
-        return ctk.CTkImage(light_image=img,
-                            size=(max(1, int(img.width * f)), max(1, int(img.height * f))))
+    # ───────── 화면에 올리는 그림 ─────────
+    def _display_size(self, en):
+        """지금 비율에서 그 쪽 그림이 화면에 차지할 크기(실제 픽셀)."""
+        f = self.thumb_w / self.RENDER_W * self._scaling()
+        w, h = en["dims"]
+        return max(1, int(w * f)), max(1, int(h * f))
+
+    def _size_box(self, en):
+        w, h = self._display_size(en)
+        en["box"].configure(width=w, height=h)
+
+    def _page_image(self, en, size, docs):
+        """size 크기의 미리보기 그림. 보관해 둔 그림보다 크면 선명하도록 원본에서 다시 만듭니다.
+        docs: 이번에 연 파일들 (같은 파일을 쪽마다 다시 열지 않기 위해)"""
+        path, rot = en["path"], en["rot"]
+        thumb = self._fit_image((path, en["no"]), rot)
+        if size[0] > thumb.width:
+            try:
+                if path not in docs:
+                    docs[path] = open_pdf(path)
+                page = docs[path][en["no"]]
+                w, h = size if rot in (0, 180) else (size[1], size[0])  # 돌리기 전 기준 크기
+                zoom = max(w / page.rect.width, h / page.rect.height)
+                pix = page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), alpha=False)
+                img = Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
+                if rot:
+                    img = img.transpose(ROTATE_OPS[rot])
+                return img.resize(size, Image.LANCZOS)
+            except Exception:
+                pass  # 원본을 옮기거나 지운 경우 등: 보관해 둔 그림을 늘려서 보여줌
+        return thumb.resize(size, Image.LANCZOS)
+
+    def _schedule_images(self):
+        if self._img_job is None:
+            self._img_job = self.after(15, self._refresh_images)
+
+    def _refresh_images(self):
+        """화면에 보이는 곳과 그 위아래 근처의 쪽만 그림을 올리고, 멀어진 쪽의 그림은 내려놓습니다."""
+        self._img_job = None
+        height = self.cv.winfo_height()
+        top = self.cv.canvasy(0)
+        lo, hi = top - height * 0.5, top + height * 1.5
+        docs = {}
+        try:
+            for en in self.pages:
+                y0, y1 = en["span"]
+                if y1 >= lo and y0 <= hi:
+                    key = (self._display_size(en), en["rot"])
+                    if en["photo_key"] != key:
+                        en["photo"] = ImageTk.PhotoImage(self._page_image(en, key[0], docs))
+                        en["lbl"].configure(image=en["photo"])
+                        en["photo_key"] = key
+                elif en["photo"] is not None:
+                    en["lbl"].configure(image="")
+                    en["photo"] = en["photo_key"] = None
+        finally:
+            for d in docs.values():
+                d.close()
 
     def _make_cell(self, path, no):
         """페이지 한 장의 미리보기 칸을 만듭니다 (그림 + 설명 + 선택 체크박스)."""
         img = self._fit_image((path, no), 0)
-        cimg = self._ctk_image(img)
-        cell = ctk.CTkFrame(self.grid_frame, fg_color=self.C_NORMAL, corner_radius=8)
-        bar = ctk.CTkFrame(cell, height=5, fg_color=self.file_colors.get(path, "#8A94A6"), corner_radius=2)
+        sc = self._scaling()
+        cell = ctk.CTkFrame(self.cv, fg_color=self.C_NORMAL, corner_radius=8)
+        # width 를 작게 지정해야 함: 기본값(200)이면 그림을 줄여도 칸이 좁아지지 않음. 실제 폭은 fill="x" 로 칸에 맞춰짐
+        bar = ctk.CTkFrame(cell, width=10, height=5, fg_color=self.file_colors.get(path, "#8A94A6"),
+                           corner_radius=2)
         bar.pack(fill="x", padx=6, pady=(6, 2))
-        lbl = ctk.CTkLabel(cell, image=cimg, text="")
-        lbl.pack(padx=6, pady=2)
-        cap = ctk.CTkLabel(cell, text="", font=ctk.CTkFont(size=11), text_color="#667085",
+        box = tk.Frame(cell, bg=self.C_BLANK, bd=0, highlightthickness=0)
+        box.pack(padx=int(6 * sc), pady=int(2 * sc))
+        lbl = tk.Label(box, bg=self.C_BLANK, bd=0, highlightthickness=0)
+        lbl.place(x=0, y=0, relwidth=1, relheight=1)
+        cap =ctk.CTkLabel(cell, text="", font=ctk.CTkFont(size=11), text_color="#667085",
                            wraplength=self.thumb_w + 10)
         cap.pack(padx=4)
         var = tk.BooleanVar(value=False)
         chk = ctk.CTkCheckBox(cell, text="선택", variable=var, width=60, command=self.update_info)
         chk.pack(pady=(2, 6))
         entry = {"path": path, "no": no, "cell": cell, "cap": cap, "var": var,
-                 "lbl": lbl, "img": cimg, "dims": (img.width, img.height), "rot": 0}
-        for w in (cell, bar, lbl, cap):  # 체크박스를 뺀 나머지를 눌러 끌 수 있게 함
+                 "box": box, "lbl": lbl, "photo": None, "photo_key": None,
+                 "dims": (img.width, img.height), "rot": 0, "win": None, "span": (0, 0)}
+        self._size_box(entry)
+        for w in (cell, bar, box, lbl, cap):  # 체크박스를 뺀 나머지를 눌러 끌 수 있게 함
             w.bind("<ButtonPress-1>", lambda e, en=entry: self._drag_press(e, en), add="+")
             w.bind("<B1-Motion>", self._drag_move, add="+")
             w.bind("<ButtonRelease-1>", self._drag_release, add="+")
@@ -1196,85 +1289,124 @@ class ExtractPage(BasePage):
         en["cap"].configure(text=text)
 
     def _place(self):
-        """현재 self.cols 에 맞춰 칸을 격자에 놓고, 번호 글자를 새로 씁니다."""
-        old_conf = getattr(self, "_conf_cols", 0)
-        for c in range(max(old_conf, self.cols)):
-            # 모든 칸의 폭을 가장 넓은 칸에 맞춰 똑같이 (그래야 폭 계산이 정확해짐)
-            self.grid_frame.grid_columnconfigure(c, uniform="pg" if c < self.cols else "", weight=0)
-        self._conf_cols = self.cols
-        for i, en in enumerate(self.pages):
-            en["cell"].grid(row=i // self.cols, column=i % self.cols, padx=6, pady=6)
-            self._set_caption(i, en)
+        """현재 self.cols 에 맞춰 칸을 줄지어 놓고 스크롤 범위를 정합니다."""
+        self.update_idletasks()
+        pad = math.ceil(6 * self._scaling())
+        col_w = max((e["cell"].winfo_reqwidth() for e in self.pages), default=0) + 2 * pad
+        y = 0
+        for first in range(0, len(self.pages), self.cols):
+            row = self.pages[first:first + self.cols]
+            row_h = max(e["cell"].winfo_reqheight() for e in row) + 2 * pad
+            for c, en in enumerate(row):
+                x, cy = c * col_w + col_w // 2, y + row_h // 2  # 칸의 가운데 위치
+                if en["win"] is None:
+                    en["win"] = self.cv.create_window(x, cy, window=en["cell"], anchor="center")
+                else:
+                    self.cv.coords(en["win"], x, cy)
+                en["span"] = (y, y + row_h)
+            y += row_h
+        self.content_h = y
+        self._update_scrollregion()
+
+    def _update_scrollregion(self):
+        """스크롤할 수 있는 범위를 내용 높이에 맞춥니다. (내용이 적으면 스크롤되지 않음)"""
+        width, height = self.cv.winfo_width(), self.cv.winfo_height()
+        self.cv.configure(scrollregion=(0, 0, width, max(self.content_h, height)))
+        self._schedule_images()
+
+    def _destroy_cell(self, en):
+        if en["win"] is not None:
+            self.cv.delete(en["win"])
+        en["cell"].destroy()
 
     def _measure_cols(self):
         """★ 근본 수정: 추측하지 않고 '실제로 잰 값'으로 한 줄에 들어갈 칸 수를 구합니다.
         - 칸 하나가 실제로 차지하는 폭(가장 넓은 칸 기준)
         - 실제로 눈에 보이는 영역의 폭 (창 바깥으로 밀려 잘린 부분은 제외)"""
-        try:
-            self.update_idletasks()
-            cv = self.grid_frame._parent_canvas
-            if cv.winfo_width() < 100 or not self.pages:
-                return self.cols
-            top = self.winfo_toplevel()
-            left = cv.winfo_rootx()
-            right = min(left + cv.winfo_width(), top.winfo_rootx() + top.winfo_width())
-            sc = self._scaling()
-            avail = right - left - int(10 * sc)
-            cell_w = max(e["cell"].winfo_reqwidth() for e in self.pages)
-            slot = cell_w + int(12 * sc) + 2     # 칸 + 좌우 여백(6씩)
-            return max(1, int(avail // slot))
-        except Exception:
+        self.update_idletasks()
+        cv = self.cv
+        if cv.winfo_width() < 100 or not self.pages:
             return self.cols
+        top = self.winfo_toplevel()
+        left = cv.winfo_rootx()
+        right = min(left + cv.winfo_width(), top.winfo_rootx() + top.winfo_width())
+        sc = self._scaling()
+        avail = right - left - int(10 * sc)
+        cell_w = max(e["cell"].winfo_reqwidth() for e in self.pages)
+        slot = cell_w + 2 * math.ceil(6 * sc)  # 칸 + 좌우 여백(6씩). 가장자리 여유는 위의 avail 에서 이미 뺌
+        return max(1, int(avail // slot))
 
     def relayout(self):
-        """self.pages 의 순서대로 칸을 격자에 다시 배치하고 번호를 새로 매깁니다."""
+        """self.pages 의 순서대로 칸을 다시 배치하고 번호를 새로 매깁니다."""
         self._relayout_job = None
-        self.cols = self._calc_cols()   # 1차: 대략 계산해서 배치
+        for i, en in enumerate(self.pages):
+            self._set_caption(i, en)  # 설명 글자가 칸 폭에 영향을 주므로 먼저 씀
+        self.cols = self._measure_cols()
         self._place()
-        real = self._measure_cols()     # 2차: 실제로 재서 맞지 않으면 다시 배치
-        if real != self.cols:
-            self.cols = real
-            self._place()
         self.update_info()
 
-    # ───────── 칸 개수 / 미리보기 크기 조절 ─────────
+    # ───────── 칸 개수 / 미리보기 크기 조절 / 스크롤 ─────────
     def _scaling(self):
         """윈도우 '디스플레이 배율'(125%, 150% 등)을 돌려줍니다. 배율이 없으면 1.0"""
         try:
-            return float(self.grid_frame._get_widget_scaling())
+            return float(self._get_widget_scaling())
         except Exception:
             return 1.0
-
-    def _calc_cols(self):
-        """미리보기 영역 폭과 그림 크기에 맞는 한 줄 칸 수.
-        ★ 핵심 수정: 화면에서 잰 폭(실제 픽셀)을 배율로 나눠서, 칸 크기(논리 크기)와 같은 단위로 맞춥니다.
-          (예전에는 배율을 고려하지 않아 '실제로 보이는 칸 수'보다 많이 계산되어 오른쪽이 잘렸습니다.)"""
-        if self.grid_px < 100:
-            return self.cols
-        avail = self.grid_px / self._scaling()          # 보이는 폭 (논리 크기)
-        cell_w = max(self.thumb_w + 18, 90)              # 칸 하나의 폭 (그림 + 안쪽 여백, 체크박스 최소 폭 고려)
-        slot = cell_w + 12 + 16                          # 칸 사이 여백(좌우 6씩) + 안전 여유 (1차 대략 계산용)
-        return max(1, int((avail - 16) // slot))         # 16: 좌우 가장자리 여유
 
     def _on_resize(self, event):
         if event.width < 100:
             return
-        self.grid_px = event.width
         # 창 크기가 바뀔 때마다 잠깐 기다렸다가(연속 호출 방지) 다시 배치합니다.
         if self._relayout_job:
             self.after_cancel(self._relayout_job)
         self._relayout_job = self.after(150, self._refit)
 
     def _refit(self):
-        """창 크기가 바뀐 뒤, 실제로 잰 칸 수가 지금과 다를 때만 다시 배치합니다."""
+        """창 크기가 바뀐 뒤, 칸 수가 달라지면 다시 배치하고 아니면 스크롤 범위만 맞춥니다."""
         self._relayout_job = None
         if self.pages and self._measure_cols() != self.cols:
             self.relayout()
+        else:
+            self._update_scrollregion()
+
+    def _on_wheel(self, event):
+        """미리보기 영역 위에서 마우스 휠을 돌리면 위아래로 스크롤합니다."""
+        widget, area = str(event.widget), str(self.cv)
+        if widget != area and not widget.startswith(area + "."):
+            return
+        if not self.pages or self.content_h <= self.cv.winfo_height():
+            return
+        top, bottom = self.pages[0]["span"]
+        step = max(20 * self._scaling(), (bottom - top) / 8)  # 크게 볼수록 한 번에 더 많이 이동
+        self.cv.yview_scroll(int(-event.delta / 120 * step), "units")
 
     def on_size_slider(self, value):
-        """슬라이더를 움직일 때마다 불립니다. 너무 자주 다시 그리지 않도록 잠깐 기다렸다가 적용합니다."""
-        self.thumb_w = int(round(value))
-        self.size_label.configure(text=f"{int(round(self.thumb_w / self.DEFAULT_W * 100))}%")
+        """슬라이더를 움직일 때마다 불립니다."""
+        self.set_thumb_percent(int(round(value)))
+
+    def apply_size_entry(self, event=None):
+        """입력칸에 적은 비율을 적용합니다. 범위를 벗어나면 가장 가까운 값으로, 숫자가 아니면 원래 값으로."""
+        text = self.size_entry.get().replace("%", "").strip()
+        try:
+            pct = int(text)
+        except ValueError:
+            pct = self.thumb_pct
+        pct = min(max(pct, self.MIN_PCT), self.MAX_PCT)
+        self.size_slider.set(pct)
+        if pct != self.thumb_pct:
+            self.set_thumb_percent(pct)
+        else:
+            self._show_percent()
+
+    def _show_percent(self):
+        self.size_entry.delete(0, "end")
+        self.size_entry.insert(0, str(self.thumb_pct))
+
+    def set_thumb_percent(self, pct):
+        """미리보기 비율을 바꿉니다. 너무 자주 다시 그리지 않도록 잠깐 기다렸다가 적용합니다."""
+        self.thumb_pct = pct
+        self.thumb_w = int(self.DEFAULT_W * pct / 100)
+        self._show_percent()
         if self._size_job:
             self.after_cancel(self._size_job)
         self._size_job = self.after(60, self.apply_thumb_size)
@@ -1282,12 +1414,17 @@ class ExtractPage(BasePage):
     def apply_thumb_size(self):
         """각 칸 그림의 표시 크기를 바꾸고 칸을 다시 배치합니다. (회전한 쪽은 회전된 크기 기준)"""
         self._size_job = None
-        f = self.thumb_w / self.RENDER_W
         for en in self.pages:
-            rw, rh = en["dims"]
-            en["img"].configure(size=(max(1, int(rw * f)), max(1, int(rh * f))))
+            self._size_box(en)
             en["cap"].configure(wraplength=self.thumb_w + 10)
         self.relayout()
+
+    def set_files_visible(self, visible):
+        """파일 목록을 펼치거나 접습니다. 미리보기 칸 수는 넓어진 폭에 맞춰 자동으로 다시 계산됩니다."""
+        show, hide = ((self.files_panel, self.show_button) if visible
+                      else (self.show_button, self.files_panel))
+        hide.pack_forget()
+        show.pack(side="left", fill="y", before=self.preview_panel)
 
     def update_info(self):
         sel = sum(1 for e in self.pages if e["var"].get())
@@ -1321,7 +1458,7 @@ class ExtractPage(BasePage):
         keep = []
         for en in self.pages:
             if en["path"] in removed:
-                en["cell"].destroy()
+                self._destroy_cell(en)
             else:
                 keep.append(en)
         self.pages = keep
@@ -1332,7 +1469,7 @@ class ExtractPage(BasePage):
     def reset_pages(self):
         """파일 목록 순서대로 모든 페이지를 처음 상태(회전 없음)로 다시 배열합니다."""
         for en in self.pages:
-            en["cell"].destroy()
+            self._destroy_cell(en)
         self.pages = []
         for p in self.fl.paths:
             for i in range(self.page_counts.get(p, 0)):
@@ -1392,14 +1529,11 @@ class ExtractPage(BasePage):
         if not sel:
             return messagebox.showinfo("안내", "회전할 페이지를 체크해 주세요.\n"
                                                "(모두 돌리려면 '전체 선택'을 누르세요.)")
-        for i, en in sel:
+        for _, en in sel:
             en["rot"] = (en["rot"] + delta) % 360
-            img = self._fit_image((en["path"], en["no"]), en["rot"])
-            cimg = self._ctk_image(img)
-            en["lbl"].configure(image=cimg)
-            en["img"] = cimg
-            en["dims"] = (img.width, img.height)
-            self._set_caption(i, en)
+            en["dims"] = self._fit_image((en["path"], en["no"]), en["rot"]).size
+            self._size_box(en)
+        self.relayout()
 
     def delete_checked(self):
         sel = [e for e in self.pages if e["var"].get()]
@@ -1411,25 +1545,24 @@ class ExtractPage(BasePage):
             return
         self.pages = [e for e in self.pages if not e["var"].get()]
         for e in sel:
-            e["cell"].destroy()
+            self._destroy_cell(e)
         self.relayout()
 
     # ───────── 끌어서 순서 바꾸기 (여러 쪽 함께 이동 가능) ─────────
     def _canvas_box(self):
         """미리보기 영역(스크롤 되는 부분)의 화면상 위치를 돌려줍니다."""
-        try:
-            c = self.grid_frame._parent_canvas
-            return c, c.winfo_rootx(), c.winfo_rooty(), c.winfo_width(), c.winfo_height()
-        except Exception:
-            return None
+        c = self.cv
+        return c, c.winfo_rootx(), c.winfo_rooty(), c.winfo_width(), c.winfo_height()
 
     def _index_at(self, x, y):
         """화면 좌표 (x, y) 아래에 있는 페이지 칸의 번호를 돌려줍니다. 없으면 None."""
         box = self._canvas_box()
-        if box and not (box[1] <= x < box[1] + box[3] and box[2] <= y < box[2] + box[4]):
+        if not (box[1] <= x < box[1] + box[3] and box[2] <= y < box[2] + box[4]):
             return None  # 미리보기 영역 바깥
         for i, en in enumerate(self.pages):
             c = en["cell"]
+            if not c.winfo_ismapped():
+                continue  # 스크롤되어 화면에 없는 칸
             cx, cy = c.winfo_rootx(), c.winfo_rooty()
             if cx <= x < cx + c.winfo_width() and cy <= y < cy + c.winfo_height():
                 return i
@@ -1466,13 +1599,12 @@ class ExtractPage(BasePage):
             if id(te) not in group_ids:  # 놓을 위치는 노랗게 표시
                 te["cell"].configure(fg_color=self.C_TARGET)
         # 위/아래 가장자리로 끌면 자동으로 스크롤
-        box = self._canvas_box()
-        if box:
-            c, _, top, _, h = box
-            if event.y_root < top + 30:
-                c.yview_scroll(-1, "units")
-            elif event.y_root > top + h - 30:
-                c.yview_scroll(1, "units")
+        c, _, top, _, h = self._canvas_box()
+        step = int(20 * self._scaling())
+        if event.y_root < top + 30:
+            c.yview_scroll(-step, "units")
+        elif event.y_root > top + h - 30:
+            c.yview_scroll(step, "units")
 
     def _drag_release(self, event):
         d, self.drag = self.drag, None
@@ -1868,7 +2000,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
         self.geometry("1240x760")
         self.minsize(1100, 680)
 
-        side = ctk.CTkFrame(self, width=280, corner_radius=0, fg_color="#1F2A44")
+        side = ctk.CTkFrame(self, width=220, corner_radius=0, fg_color="#1F2A44")
         side.pack(side="left", fill="y")
         side.pack_propagate(False)
         ctk.CTkLabel(side, text="PDF 도우미", text_color="white",
@@ -1895,7 +2027,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
             b = ctk.CTkButton(side, text=label, anchor="w", height=44, corner_radius=8,
                               fg_color="transparent", hover_color="#33415F",
                               font=ctk.CTkFont(size=14), command=lambda k=key: self.show(k))
-            b.pack(fill="x", padx=14, pady=(3, 0 if note else 3))
+            b.pack(fill="x", padx=8, pady=(3, 0 if note else 3))
             self.buttons[key] = b
             if note:
                 ctk.CTkLabel(side, text=note, anchor="w", text_color="#9FB0D0",
