@@ -1,0 +1,8 @@
+customtkinter
+tkinterdnd2
+pymupdf
+pillow
+pywin32
+
+# 배포용
+pyinstaller
