@@ -35,7 +35,7 @@ PDF 도우미
 [version.json 예시]  (VERSION_INFO_SOURCE 위치에 올려 두세요)
 {
   "version": "2.1.0",
-  "download_url": "https://github.com/내계정/내저장소/releases/latest",
+  "download_url": "https://github.com/2remind/pdf_helper/releases/latest",
   "notes": "- 엑셀 취합 속도 개선\\n- 오류 수정"
 }
 """
@@ -77,7 +77,7 @@ CURRENT_VERSION = "3.0.0"
 
 # 최신 버전 정보(version.json)가 있는 위치
 # 방법 A) 인터넷 주소 (예: GitHub)
-VERSION_INFO_SOURCE = "https://raw.githubusercontent.com/tworemind-cpu/pdf_helper/main/version.json"
+VERSION_INFO_SOURCE = "https://raw.githubusercontent.com/2remind/pdf_helper/main/version.json"
 # 방법 B) 사내 공유 폴더 (인터넷이 막힌 환경이면 위 줄 대신 아래 형태로 쓰세요)
 # VERSION_INFO_SOURCE = r"\\서버이름\공유폴더\version.json"
 
