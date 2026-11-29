@@ -752,7 +752,7 @@ class MaskPage(BasePage):
                       command=self.undo_rect).pack(side="left", padx=6)
         ctk.CTkButton(bottom, text="영역 모두 지우기", width=130, height=40, fg_color="#8A94A6",
                       command=self.clear_rects).pack(side="left", padx=6)
-        ctk.CTkButton(bottom, text="모든 쪽에 마스킹하여 저장", height=40, width=220,
+        ctk.CTkButton(bottom, text="모든 쪽에 비식별화하여 저장", height=40, width=220,
                       fg_color="#1F2A44", hover_color="#33415F",
                       font=ctk.CTkFont(size=14, weight="bold"),
                       command=self.run).pack(side="left", padx=(20, 6))
@@ -887,7 +887,7 @@ class MaskPage(BasePage):
             self.rects = []
             self._show_preview()
 
-    # ───────── 마스킹 (진짜 삭제) ─────────
+    # ───────── 비식별화 (진짜 삭제) ─────────
     @staticmethod
     def mask_pdf(src, dst, rects, report, busy):
         """모든 쪽의 같은 비율 위치를 '지우고' 검은색으로 채워 dst 에 저장합니다. (별도 스레드에서 실행)"""
@@ -897,7 +897,7 @@ class MaskPage(BasePage):
         try:
             n = doc.page_count
             for i in range(n):
-                report(i, n, "마스킹 중")
+                report(i, n, "비식별화 중")
                 page = doc[i]
                 r = page.rect  # 화면에 보이는 쪽 크기 (회전 반영)
                 targets = []
@@ -924,7 +924,7 @@ class MaskPage(BasePage):
                     page.apply_redactions(images=img_mode, graphics=gfx_mode, text=0)
                 except TypeError:  # 옛 PyMuPDF 버전은 graphics/text 옵션이 없음
                     page.apply_redactions(images=img_mode)
-            report(n, n, "마스킹 중")
+            report(n, n, "비식별화 중")
             busy("저장 중...")
             # garbage=4: 지워진 내용이 파일 안에 찌꺼기로 남지 않도록 쓰지 않는 데이터를 모두 정리
             doc.save(dst, garbage=4, deflate=True, clean=True)
@@ -938,7 +938,7 @@ class MaskPage(BasePage):
         if not self.rects:
             return messagebox.showinfo("안내", "가릴 영역이 없습니다.\n미리보기 위에서 마우스를 끌어 영역을 먼저 지정해 주세요.")
         out = filedialog.asksaveasfilename(defaultextension=".pdf", filetypes=[("PDF", "*.pdf")],
-                                           initialfile=os.path.splitext(os.path.basename(self.src))[0] + "_마스킹.pdf")
+                                           initialfile=os.path.splitext(os.path.basename(self.src))[0] + "_비식별화.pdf")
         if not out:
             return
         if same_path(out, self.src):
@@ -949,9 +949,9 @@ class MaskPage(BasePage):
             return self.mask_pdf(src, out, rects, self.app.report, self.app.busy)
 
         self.app.run_bg(work, lambda n, e: messagebox.showerror("오류", str(e)) if e
-                        else messagebox.showinfo("완료", f"{n}쪽 모두에 마스킹을 적용했습니다.\n"
+                        else messagebox.showinfo("완료", f"{n}쪽 모두에 비식별화를 적용했습니다.\n"
                                                         "가려진 부분의 내용은 파일에서 삭제되었습니다."),
-                        "마스킹 중...")
+                        "비식별화 중...")
 
 
 class ExtractPage(BasePage):
