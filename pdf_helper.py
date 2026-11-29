@@ -17,7 +17,7 @@ PDF 도우미
        (기본값은 체크 해제 = 번호 없음. 낱장 분리 시에는 미리보기에 보이는 순서 번호가 찍힘)
  2) PDF로 변환하기 (PDF·한글·엑셀·워드·파워포인트·이미지 -> 하나의 PDF)
      · 여기서도 '쪽 번호 넣기'를 체크하면 합쳐진 결과에 1/전체쪽수 번호가 이어서 찍힘
- 3) [NEW] PDF 마스킹 (개인정보 등 가릴 곳을 검은색으로 '삭제')
+ 3) [NEW] PDF 비식별화 (개인정보 등 가릴 곳을 검은색으로 '삭제')
      · 첫 쪽 미리보기에서 마우스로 영역을 끌어 정하면, 모든 쪽의 같은 위치가 검은색으로 바뀜
      · 단순히 검은 도형을 덮는 것이 아니라 그 자리의 글자·그림 자체를 지우므로 복구할 수 없음
      · 영역은 여러 개 지정할 수 있고, 쪽 크기가 달라도 같은 비율 위치에 적용됨
@@ -719,7 +719,7 @@ class MergePage(BasePage):
 
 
 class MaskPage(BasePage):
-    """PDF 마스킹: 첫 쪽 미리보기에서 영역을 끌어 정하면, 모든 쪽의 같은 위치를 검은색으로 '삭제'합니다.
+    """PDF 비식별화: 첫 쪽 미리보기에서 영역을 끌어 정하면, 모든 쪽의 같은 위치를 검은색으로 '삭제'합니다.
 
     ★ 핵심: 검은 네모를 위에 덮는 방식이 아니라 PyMuPDF 의 '교정(redaction)' 기능을 씁니다.
       - add_redact_annot  : 지울 영역과 채울 색(검정)을 표시
@@ -733,7 +733,7 @@ class MaskPage(BasePage):
     PREVIEW_MAX_SIDE = 2200  # 아주 큰 도면도 감당할 수 있게 그림의 긴 변 최대 픽셀 제한
 
     def __init__(self, master, app):
-        super().__init__(master, app, "PDF 마스킹",
+        super().__init__(master, app, "PDF 비식별화",
                          "첫 쪽 미리보기에서 가릴 곳을 마우스로 끌어 네모를 그리면, 모든 쪽의 같은 위치가 검은색으로 바뀝니다. (여러 곳 지정 가능)\n"
                          "※ 위에 덮어 가리는 것이 아니라 그 자리의 글자·그림 자체를 삭제하므로 복구할 수 없습니다. 원본은 그대로 남습니다.")
         self.src = None
@@ -2019,7 +2019,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
         # (키, 버튼 이름, 화면 클래스, 버튼 아래에 작게 붙일 주석) - 이 순서대로 왼쪽 메뉴에 표시됩니다.
         menu = [("extract", "✂  합치기·분리하기·회전하기", ExtractPage, ""),
             ("merge", "📎  PDF로 변환하기", MergePage, ""),
-            ("mask", "⬛  PDF 마스킹", MaskPage, ""),
+            ("mask", "⬛  PDF 비식별화", MaskPage, ""),
             ("image", "🖼  이미지 변환하기", ImagePage, ""),
             ("compress", "🗜  용량 줄이기", CompressPage, "")]
         for key, label, cls, note in menu:
