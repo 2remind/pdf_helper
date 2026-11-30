@@ -40,6 +40,7 @@ PDF 도우미
   "notes": "- 엑셀 취합 속도 개선\\n- 오류 수정"
 }
 """
+import copy
 import io
 import json
 import math
@@ -129,6 +130,18 @@ def natural_key(path):
 def same_path(a, b):
     """두 경로가 같은 파일을 가리키는지 비교합니다 (대소문자·슬래시 차이 무시)."""
     return os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))
+
+
+def format_pages(numbers, limit=20):
+    """1부터 센 오름차순 쪽 번호를 '2, 4-7' 처럼 묶습니다. 묶음이 limit 개를 넘으면 '외'로 줄입니다."""
+    runs = []
+    for n in numbers:
+        if runs and n == runs[-1][1] + 1:
+            runs[-1][1] = n
+        else:
+            runs.append([n, n])
+    text = ", ".join(str(a) if a == b else f"{a}-{b}" for a, b in runs[:limit])
+    return text + " 외" if len(runs) > limit else text
 
 
 def stamp_page_numbers(doc, numbers=None, total=None):
@@ -979,15 +992,24 @@ class MaskPage(BasePage):
 
     # ───────── 비식별화 (진짜 삭제) ─────────
     @staticmethod
-    def mask_pdf(src, dst, rects, report, busy):
-        """모든 쪽의 같은 비율 위치를 '지우고' 검은색으로 채워 dst 에 저장합니다. (별도 스레드에서 실행)"""
+    def mask_pdf(src, dst, boxes, report, busy, expected_pages=None):
+        """쪽마다 켜진 상자 자리를 '지우고' 검은색으로 채워 dst 에 저장합니다. (별도 스레드에서 실행)
+
+        돌려주는 값: (전체 쪽수, 가린 곳이 없는 쪽 번호 목록(1부터))"""
         img_mode = getattr(pymupdf, "PDF_REDACT_IMAGE_PIXELS", 2)                  # 그림은 겹친 부분의 픽셀만 지움
         gfx_mode = getattr(pymupdf, "PDF_REDACT_LINE_ART_REMOVE_IF_TOUCHED", 2)    # 선·도형도 닿으면 지움
         doc = open_pdf(src)
         try:
             n = doc.page_count
+            if expected_pages is not None and n != expected_pages:
+                raise ValueError("파일을 불러온 뒤 쪽수가 달라졌습니다. PDF를 다시 불러와 주세요.")
+            unmasked = []
             for i in range(n):
                 report(i, n, "비식별화 중")
+                rects = boxes.active_rects(i)
+                if not rects:
+                    unmasked.append(i + 1)
+                    continue
                 page = doc[i]
                 r = page.rect  # 화면에 보이는 쪽 크기 (회전 반영)
                 targets = []
@@ -997,7 +1019,13 @@ class MaskPage(BasePage):
                     # 회전된 쪽은 PDF 내부 좌표가 다르므로 원래 좌표로 되돌려서 적용
                     targets.append(visible * page.derotation_matrix)
 
-                # 가릴 곳에 걸친 메모·스탬프·입력칸 같은 주석에도 내용이 숨어 있을 수 있으니 함께 삭제
+                # 입력 양식 칸은 주석 목록에 나오지 않으므로 따로 삭제 (값까지 없어짐).
+                # 실패하면 값이 남은 채 저장되지 않도록 오류를 그대로 올립니다.
+                for widget in list(page.widgets()):
+                    if any(widget.rect.intersects(t) for t in targets):
+                        page.delete_widget(widget)
+
+                # 가릴 곳에 걸친 메모·스탬프 같은 주석에도 내용이 숨어 있을 수 있으니 함께 삭제
                 try:
                     annot = page.first_annot
                     while annot:
@@ -1018,14 +1046,20 @@ class MaskPage(BasePage):
             busy("저장 중...")
             # garbage=4: 지워진 내용이 파일 안에 찌꺼기로 남지 않도록 쓰지 않는 데이터를 모두 정리
             doc.save(dst, garbage=4, deflate=True, clean=True)
-            return n
+            return n, unmasked
         finally:
             doc.close()
 
     def run(self):
         if not self.src:
             return messagebox.showinfo("안내", "먼저 PDF 파일을 선택해 주세요.")
-        if not self.rects:
+        # 화면 연결(작업 3) 전까지는 기존 영역 목록을 상자 상태로 옮겨 씁니다.
+        boxes = MaskBoxes()
+        for rect in self.rects:
+            boxes.add(rect)
+        with open_pdf(self.src) as doc:
+            pages = doc.page_count
+        if not any(boxes.active_rects(i) for i in range(pages)):
             return messagebox.showinfo("안내", "가릴 영역이 없습니다.\n미리보기 위에서 마우스를 끌어 영역을 먼저 지정해 주세요.")
         out = filedialog.asksaveasfilename(defaultextension=".pdf", filetypes=[("PDF", "*.pdf")],
                                            initialfile=os.path.splitext(os.path.basename(self.src))[0] + "_비식별화.pdf")
@@ -1033,15 +1067,22 @@ class MaskPage(BasePage):
             return
         if same_path(out, self.src):
             return messagebox.showwarning("안내", "원본과 다른 이름으로 저장해 주세요.")
-        src, rects = self.src, list(self.rects)
+        src, boxes = self.src, copy.deepcopy(boxes)    # 저장 중에 화면에서 바꿔도 영향이 없게 복사
 
         def work():
-            return self.mask_pdf(src, out, rects, self.app.report, self.app.busy)
+            return self.mask_pdf(src, out, boxes, self.app.report, self.app.busy, pages)
 
-        self.app.run_bg(work, lambda n, e: messagebox.showerror("오류", str(e)) if e
-                        else messagebox.showinfo("완료", f"{n}쪽 모두에 비식별화를 적용했습니다.\n"
-                                                        "가려진 부분의 내용은 파일에서 삭제되었습니다."),
-                        "비식별화 중...")
+        def done(result, err):
+            if err:
+                return messagebox.showerror("오류", str(err))
+            total, unmasked = result
+            msg = (f"{total}쪽 중 {total - len(unmasked)}쪽에 비식별화를 적용했습니다.\n"
+                   "가려진 부분의 내용은 파일에서 삭제되었습니다.")
+            if unmasked:
+                msg += f"\n\n가린 곳이 없는 쪽: {format_pages(unmasked)}"
+            messagebox.showinfo("완료", msg)
+
+        self.app.run_bg(work, done, "비식별화 중...")
 
 
 class ExtractPage(BasePage):
