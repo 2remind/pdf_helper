@@ -18,8 +18,10 @@ PDF 도우미
  2) PDF로 변환하기 (PDF·한글·엑셀·워드·파워포인트·이미지 -> 하나의 PDF)
      · 여기서도 '쪽 번호 넣기'를 체크하면 합쳐진 결과에 1/전체쪽수 번호가 이어서 찍힘
  3) [NEW] PDF 비식별화 (개인정보 등 가릴 곳을 검은색으로 '삭제')
-     · 첫 쪽 미리보기에서 마우스로 영역을 끌어 정하면, 모든 쪽의 같은 위치가 검은색으로 바뀜
-     · 단순히 검은 도형을 덮는 것이 아니라 그 자리의 글자·그림 자체를 지우므로 복구할 수 없음
+     · 모든 쪽 공통: 1쪽에서 마우스로 영역을 끌어 정하면, 모든 쪽의 같은 위치가 검은색으로 바뀜
+     · 쪽별 편집: 공통 영역을 그 쪽에서만 빼거나, 그 쪽에만 쓰는 영역을 추가 (모든 쪽을 열지 않아도 저장 가능)
+     · 상자를 누르면 빼기·다시 넣기, Delete 키로 선택한 상자 삭제
+     · 단순히 검은 도형을 덮는 것이 아니라 그 자리의 글자·그림·입력 양식 값 자체를 지우므로 복구할 수 없음
      · 영역은 여러 개 지정할 수 있고, 쪽 크기가 달라도 같은 비율 위치에 적용됨
  4) 이미지 변환하기 (PDF -> jpg / png / bmp)
  5) 용량 줄이기 (페이지별 진행도 표시)
@@ -77,7 +79,7 @@ ROTATE_OPS = {90: _T.ROTATE_270, 180: _T.ROTATE_180, 270: _T.ROTATE_90}
 # ▼ 업데이트 확인 설정 (주무관님이 수정하실 부분) ▼
 # ============================================================
 # 현재 프로그램의 버전 (exe를 새로 만들 때마다 이 숫자를 올려주세요)
-CURRENT_VERSION = "3.1.1"
+CURRENT_VERSION = "3.2.0"
 
 # 최신 버전 정보(version.json)가 있는 위치
 # 방법 A) 인터넷 주소 (예: GitHub)
@@ -890,17 +892,20 @@ class MaskPage(BasePage):
         tools = ctk.CTkFrame(self, fg_color="transparent")
         tools.pack(fill="x", padx=28, pady=(8, 0))
         self.mode_switch = ctk.CTkSegmentedButton(
-            tools, values=list(self.MODES), command=lambda v: self.set_mode(v == self.MODES[1]))
+            tools, values=list(self.MODES), unselected_color="#8A94A6", text_color="white",
+            command=lambda v: self.set_mode(v == self.MODES[1]))
         self.mode_switch.pack(side="left")
-        self.prev_button = ctk.CTkButton(tools, text="◀ 이전", width=80,
+        # 쪽 이동 도구는 쪽별 편집에서만 보입니다.
+        self.nav = ctk.CTkFrame(tools, fg_color="transparent")
+        self.prev_button = ctk.CTkButton(self.nav, text="◀ 이전", width=80,
                                          command=lambda: self.go(self.index - 1))
-        self.prev_button.pack(side="left", padx=(20, 6))
-        self.page_entry = ctk.CTkEntry(tools, width=60, justify="center")
+        self.prev_button.pack(side="left", padx=(0, 6))
+        self.page_entry = ctk.CTkEntry(self.nav, width=60, justify="center")
         self.page_entry.pack(side="left")
         self.page_entry.bind("<Return>", lambda e: self.jump())
-        self.total_label = ctk.CTkLabel(tools, text="/ 0쪽")
+        self.total_label = ctk.CTkLabel(self.nav, text="/ 0쪽")
         self.total_label.pack(side="left", padx=6)
-        self.next_button = ctk.CTkButton(tools, text="다음 ▶", width=80,
+        self.next_button = ctk.CTkButton(self.nav, text="다음 ▶", width=80,
                                          command=lambda: self.go(self.index + 1))
         self.next_button.pack(side="left")
         ctk.CTkCheckBox(tools, text="결과처럼 보기", variable=self.solid,
@@ -1000,6 +1005,10 @@ class MaskPage(BasePage):
             self.page_entry.insert(0, str(self.index + 1 if self.per_page else 1))
         self.page_entry.configure(state=moving)
         self.total_label.configure(text=f"/ {self.page_count}쪽")
+        if self.per_page:
+            self.nav.pack(side="left", padx=(20, 0))
+        else:
+            self.nav.pack_forget()
         self.clear_button.configure(text="이 쪽 수정 되돌리기" if self.per_page else "영역 모두 지우기")
 
     def _update_info(self, notice=None):

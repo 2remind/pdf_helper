@@ -1,5 +1,5 @@
 {
-  "version": "3.1.1",
+  "version": "3.2.0",
   "download_url": "https://github.com/2remind/pdf_helper/releases/latest",
-  "notes": "- 'PDF 마스킹' 메뉴 이름을 'PDF 비식별화'로 변경\n- 저장 파일 이름의 기본값을 '_비식별화.pdf'로 변경"
+  "notes": "- PDF 비식별화: 상자를 눌러 빼기·다시 넣기\n- 쪽별 편집 추가\n- 가린 곳의 입력 양식 값이 남던 문제 수정 (이전 버전으로 만든 파일은 확인해 주세요)"
 }

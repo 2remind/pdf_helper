@@ -336,3 +336,11 @@ def test_preview_failure_blocks_editing(page):
     page._press(SimpleNamespace(x=10, y=10))
     page._release(SimpleNamespace(x=200, y=200))
     assert page.boxes.common == [] and page.boxes.own == {}
+
+
+def test_page_navigation_shown_only_in_per_page_mode(app, page):
+    app.update()
+    assert not page.prev_button.winfo_ismapped() and not page.page_entry.winfo_ismapped()
+    page.set_mode(True)
+    app.update()
+    assert page.prev_button.winfo_ismapped() and page.page_entry.winfo_ismapped()
