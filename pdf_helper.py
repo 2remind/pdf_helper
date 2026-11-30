@@ -53,6 +53,7 @@ import unicodedata
 import urllib.request
 import webbrowser
 import tkinter as tk
+from dataclasses import dataclass
 from tkinter import filedialog, messagebox
 
 import customtkinter as ctk
@@ -716,6 +717,95 @@ class MergePage(BasePage):
             messagebox.showinfo("완료", msg)
 
         self.app.run_bg(work, done, "PDF를 만드는 중...")
+
+
+@dataclass(eq=False)          # 객체 자체를 dict 키로 씁니다.
+class MaskBox:
+    """가릴 영역 하나."""
+    rect: tuple[float, float, float, float]   # (왼쪽, 위, 오른쪽, 아래), 보이는 쪽 크기 대비 비율(0~1)
+    page: int | None = None                   # None 이면 모든 쪽 공통, 숫자(0부터)면 그 쪽 전용
+    on: bool = True
+
+
+class MaskBoxes:
+    """비식별화 상자 상태. 화면은 모릅니다.
+
+    page 인자: None 은 '모든 쪽 공통', 숫자(0부터)는 '쪽별 편집'의 그 쪽입니다.
+    쪽별 예외는 공통 상자를 어느 한 쪽에서만 끄거나 켠 것이며, 공통 상태를 바꿔도 남습니다."""
+
+    def __init__(self):
+        self.common = []      # 공통 상자
+        self.own = {}         # 쪽 -> 전용 상자 목록
+        self.overrides = {}   # 쪽 -> {공통 상자: 그 쪽에서의 켜짐}
+
+    def add(self, rect, page=None):
+        box = MaskBox(tuple(rect), page)
+        (self.common if page is None else self.own.setdefault(page, [])).append(box)
+        return box
+
+    def boxes_on(self, page):
+        return self.common + self.own.get(page, [])
+
+    def is_on(self, box, page):
+        if box.page is None:
+            return self.overrides.get(page, {}).get(box, box.on)
+        return box.on
+
+    def toggle(self, box, page):
+        if page is None or box.page is not None:
+            box.on = not box.on
+            return
+        on = not self.is_on(box, page)
+        changed = self.overrides.setdefault(page, {})
+        if on == box.on:      # 공통 상태와 같아지면 예외가 아닙니다.
+            changed.pop(box, None)
+            if not changed:
+                del self.overrides[page]
+        else:
+            changed[box] = on
+
+    def delete(self, box):
+        if box.page is None:
+            self.common.remove(box)
+            for page in list(self.overrides):
+                self.overrides[page].pop(box, None)
+                if not self.overrides[page]:
+                    del self.overrides[page]
+            return
+        self.own[box.page].remove(box)
+        if not self.own[box.page]:
+            del self.own[box.page]
+
+    def hit(self, x, y, page):
+        """(x, y) 비율 위치의 상자. 겹치면 켜진 것 중 가장 작은 것, 모두 꺼졌으면 가장 작은 것."""
+        here = sorted((b for b in self.boxes_on(page)
+                       if b.rect[0] <= x <= b.rect[2] and b.rect[1] <= y <= b.rect[3]),
+                      key=lambda b: (b.rect[2] - b.rect[0]) * (b.rect[3] - b.rect[1]))
+        return next((b for b in here if self.is_on(b, page)), here[0] if here else None)
+
+    def undo_last(self, page):
+        boxes = self.common if page is None else self.own.get(page)
+        if not boxes:
+            return None
+        box = boxes[-1]
+        self.delete(box)
+        return box
+
+    def reset_page(self, page):
+        self.own.pop(page, None)
+        self.overrides.pop(page, None)
+
+    def clear(self):
+        self.common.clear()
+        self.own.clear()
+        self.overrides.clear()
+
+    def edited_pages(self):
+        return sorted(set(self.own) | set(self.overrides))
+
+    def active_rects(self, page):
+        """그 쪽에서 실제로 가릴 사각형."""
+        return [b.rect for b in self.boxes_on(page) if self.is_on(b, page)]
 
 
 class MaskPage(BasePage):

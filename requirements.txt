@@ -6,3 +6,6 @@ pywin32
 
 # 배포용
 pyinstaller
+
+# 시험용
+pytest
