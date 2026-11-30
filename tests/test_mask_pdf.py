@@ -159,3 +159,44 @@ def test_several_form_fields_are_all_removed(tmp_path):
     with pymupdf.open(dst) as out:
         assert list(out[0].widgets()) == []
     assert not raw_contains(dst, "FAKESECRET")
+
+
+def test_source_content_changed_is_rejected(tmp_path):
+    """쪽수가 같아도 내용이 바뀌면 상자 위치를 믿을 수 없으므로 저장하지 않습니다."""
+    from pdf_helper import file_digest
+
+    src, dst = make(tmp_path / "a.pdf"), tmp_path / "b.pdf"
+    loaded = file_digest(src)
+    make(tmp_path / "a.pdf", sizes=[(800, 600)] * 3)          # 같은 3쪽, 다른 배치
+    boxes = MaskBoxes()
+    boxes.add(TOP)
+    with pytest.raises(ValueError, match="다시 불러와"):
+        save(src, dst, boxes, expected_pages=3, expected_digest=loaded)
+    assert not os.path.exists(dst)
+
+
+@pytest.mark.parametrize("indirect", [True, False])
+def test_xfa_form_data_is_removed(tmp_path, indirect):
+    """XFA 서식은 입력 칸과 별도로 값을 한 벌 더 갖고 있습니다."""
+    plain, src, dst = make_form(tmp_path / "plain.pdf"), tmp_path / "a.pdf", tmp_path / "b.pdf"
+    with pymupdf.open(plain) as doc:
+        catalog = doc.pdf_catalog()
+        kind, value = doc.xref_get_key(catalog, "AcroForm")
+        form = doc.xref_object(int(value.split()[0])) if kind == "xref" else value
+        data = doc.get_new_xref()
+        doc.update_object(data, "<<>>")
+        doc.update_stream(data, b"<datasets><name>XFASECRET</name></datasets>")
+        form = form.rstrip()[:-2] + f"/XFA [(datasets) {data} 0 R]>>"
+        if indirect:
+            target = doc.get_new_xref()
+            doc.update_object(target, form)
+            doc.xref_set_key(catalog, "AcroForm", f"{target} 0 R")
+        else:
+            doc.xref_set_key(catalog, "AcroForm", form)
+        doc.save(src)
+    assert raw_contains(src, "XFASECRET")
+    boxes = MaskBoxes()
+    boxes.add((0, 0, 1, 1))
+    save(src, dst, boxes)
+    assert not raw_contains(dst, "XFASECRET")
+    assert not raw_contains(dst, "FAKESECRET")

@@ -344,3 +344,39 @@ def test_page_navigation_shown_only_in_per_page_mode(app, page):
     page.set_mode(True)
     app.update()
     assert page.prev_button.winfo_ismapped() and page.page_entry.winfo_ismapped()
+
+
+def test_run_refuses_file_changed_after_load(app, page, messages, monkeypatch, tmp_path):
+    out = str(tmp_path / "out.pdf")
+    monkeypatch.setattr(pdf_helper.filedialog, "asksaveasfilename", lambda **kw: out)
+
+    def run_now(work, done, msg=""):
+        try:
+            result = work()
+        except Exception as error:
+            return done(None, error)
+        done(result, None)
+
+    monkeypatch.setattr(app, "run_bg", run_now)
+    drag(page, (0.0, 0.0), (1.0, 0.2))
+    doc = pymupdf.open()                       # 같은 이름, 같은 3쪽, 다른 내용
+    for _ in range(3):
+        doc.new_page(width=600, height=800).insert_text((40, 600), "SECRET")
+    doc.save(page.src)
+    doc.close()
+    page.run()
+    assert messages.shown[-1][0] == "showerror" and "다시 불러와" in messages.shown[-1][1]
+    assert not os.path.exists(out)
+
+
+def test_result_view_warns_when_page_one_differs(page):
+    drag(page, (0.1, 0.1), (0.4, 0.3))
+    page.set_mode(True)
+    click(page, (0.2, 0.2))                                 # 1쪽에서만 끔
+    page.set_mode(False)
+    assert "실제 결과" not in page.info.cget("text")
+    page.solid.set(True)
+    page._show_preview()
+    assert "1쪽의 실제 결과는 '쪽별 편집'에서 확인" in page.info.cget("text")
+    page.set_mode(True)
+    assert "실제 결과" not in page.info.cget("text")

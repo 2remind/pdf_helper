@@ -43,6 +43,7 @@ PDF 도우미
 }
 """
 import copy
+import hashlib
 import io
 import json
 import math
@@ -232,6 +233,26 @@ def check_for_update_async(root):
             root.after(0, lambda: show_update_popup(info, parent=root))
 
     threading.Thread(target=worker, daemon=True).start()
+
+
+def file_digest(path):
+    """파일 내용의 지문. 불러온 뒤 바뀌었는지 확인할 때 씁니다."""
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def remove_xfa(doc):
+    """XFA 서식은 입력 값을 따로 한 벌 더 갖고 있어, 입력 칸을 지워도 남으므로 통째로 없앱니다."""
+    catalog = doc.pdf_catalog()
+    kind, value = doc.xref_get_key(catalog, "AcroForm")
+    if kind == "null":
+        return
+    target, key = (int(value.split()[0]), "XFA") if kind == "xref" else (catalog, "AcroForm/XFA")
+    if doc.xref_get_key(target, key)[0] != "null":
+        doc.xref_set_key(target, key, "null")
 
 
 def open_pdf(path):
@@ -851,6 +872,7 @@ class MaskPage(BasePage):
                          "※ 위에 덮어 가리는 것이 아니라 그 자리의 글자·그림 자체를 삭제하므로 복구할 수 없습니다. 원본은 그대로 남습니다.")
         self.src = None
         self.page_count = 0
+        self.digest = None       # 불러올 때의 파일 내용 지문
         self.boxes = MaskBoxes()
         self.per_page = False
         self.index = 0           # 쪽별 편집에서 보고 있는 쪽 (0부터)
@@ -937,6 +959,7 @@ class MaskPage(BasePage):
         if not p:
             return
         try:
+            digest = file_digest(p)
             with open_pdf(p) as doc:
                 if doc.page_count == 0:
                     raise ValueError("페이지가 없는 PDF입니다.")
@@ -945,6 +968,7 @@ class MaskPage(BasePage):
         except Exception as e:
             return messagebox.showerror("오류", f"PDF를 열지 못했습니다.\n{e}")
         self.src = p
+        self.digest = digest
         self.page_count = pages
         self.boxes = MaskBoxes()
         self.index = 0
@@ -1014,6 +1038,9 @@ class MaskPage(BasePage):
     def _update_info(self, notice=None):
         if notice:
             return self.info.configure(text=notice, text_color="#B42318")
+        if self.src and self.solid.get() and not self.per_page and 0 in self.boxes.edited_pages():
+            # 공통 화면은 공통 상자만 보여 주므로 1쪽의 저장 결과와 다를 수 있습니다.
+            return self.info.configure(text="1쪽의 실제 결과는 '쪽별 편집'에서 확인", text_color="#B42318")
         text = ""
         if self.src:
             text = f"공통 {len(self.boxes.common)}개"
@@ -1194,12 +1221,14 @@ class MaskPage(BasePage):
 
     # ───────── 비식별화 (진짜 삭제) ─────────
     @staticmethod
-    def mask_pdf(src, dst, boxes, report, busy, expected_pages=None):
+    def mask_pdf(src, dst, boxes, report, busy, expected_pages=None, expected_digest=None):
         """쪽마다 켜진 상자 자리를 '지우고' 검은색으로 채워 dst 에 저장합니다. (별도 스레드에서 실행)
 
         돌려주는 값: (전체 쪽수, 가린 곳이 없는 쪽 번호 목록(1부터))"""
         img_mode = getattr(pymupdf, "PDF_REDACT_IMAGE_PIXELS", 2)                  # 그림은 겹친 부분의 픽셀만 지움
         gfx_mode = getattr(pymupdf, "PDF_REDACT_LINE_ART_REMOVE_IF_TOUCHED", 2)    # 선·도형도 닿으면 지움
+        if expected_digest is not None and file_digest(src) != expected_digest:
+            raise ValueError("파일을 불러온 뒤 내용이 바뀌었습니다. PDF를 다시 불러와 주세요.")
         doc = open_pdf(src)
         try:
             n = doc.page_count
@@ -1245,6 +1274,7 @@ class MaskPage(BasePage):
                 except TypeError:  # 옛 PyMuPDF 버전은 graphics/text 옵션이 없음
                     page.apply_redactions(images=img_mode)
             report(n, n, "비식별화 중")
+            remove_xfa(doc)
             busy("저장 중...")
             # garbage=4: 지워진 내용이 파일 안에 찌꺼기로 남지 않도록 쓰지 않는 데이터를 모두 정리
             doc.save(dst, garbage=4, deflate=True, clean=True)
@@ -1265,9 +1295,10 @@ class MaskPage(BasePage):
         if same_path(out, self.src):
             return messagebox.showwarning("안내", "원본과 다른 이름으로 저장해 주세요.")
         src, boxes = self.src, copy.deepcopy(boxes)    # 저장 중에 화면에서 바꿔도 영향이 없게 복사
+        digest = self.digest
 
         def work():
-            return self.mask_pdf(src, out, boxes, self.app.report, self.app.busy, pages)
+            return self.mask_pdf(src, out, boxes, self.app.report, self.app.busy, pages, digest)
 
         def done(result, err):
             if err:
