@@ -61,6 +61,14 @@ def _dispatch(progid):
         return hwp
 
 
+def _has_open_slides(app):
+    """파워포인트는 PC에서 하나만 실행됩니다. 우리가 연 자료를 닫은 뒤에도 남은 자료가 있으면 사용자의 것입니다."""
+    try:
+        return app.Presentations.Count > 0
+    except Exception:      # 대답이 없는 프로그램은 끄기를 시도합니다.
+        return False
+
+
 class AppPool:
     """변환에 쓰는 프로그램을 종류마다 하나씩 들고 있습니다. with 를 벗어나면 모두 끕니다."""
 
@@ -107,6 +115,8 @@ class AppPool:
         app = self._apps.pop(kind, None)
         if app is None:
             return
+        if kind == "ppt" and _has_open_slides(app):
+            return                # 사용자가 쓰고 있는 파워포인트는 끄지 않습니다.
         if kind == "hwp":
             try:
                 app.Clear(1)      # 문서를 저장하지 않고 닫기
@@ -134,8 +144,10 @@ class AppPool:
                 document.Close(False)
             else:
                 slides = app.Presentations.Open(src, True, False, False)
-                slides.SaveAs(dst, 32)
-                slides.Close()
+                try:
+                    slides.SaveAs(dst, 32)
+                finally:
+                    slides.Close()
             book = document = slides = None
             if not os.path.exists(dst):
                 raise RuntimeError("PDF 변환 결과 파일이 만들어지지 않았습니다.")

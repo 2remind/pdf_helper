@@ -33,19 +33,26 @@ class FakeDoc:
         write_pdf(a if isinstance(a, str) else b)
 
     def SaveAs(self, dst, fmt):
+        if os.path.basename(self.src) in self.app.office.fail_save:
+            raise RuntimeError("저장할 수 없음")
         write_pdf(dst)
 
     def Close(self, *args):
-        pass
+        self.app.opened -= 1
 
 
 class FakeDocs:
     def __init__(self, app):
         self.app = app
 
+    @property
+    def Count(self):
+        return self.app.opened
+
     def Open(self, src, *args, **kwargs):
         if os.path.basename(src) in self.app.office.fail_on:
             raise RuntimeError("열 수 없음")
+        self.app.opened += 1
         return FakeDoc(self.app, src)
 
 
@@ -53,7 +60,8 @@ class FakeApp:
     def __init__(self, office, progid):
         self.office, self.progid = office, progid
         self.Workbooks = self.Documents = self.Presentations = FakeDocs(self)
-        self.opened = None
+        # 파워포인트는 하나만 실행되므로, 사용자가 열어 둔 발표 자료가 함께 보입니다.
+        self.opened = office.user_slides if progid.startswith("PowerPoint") else 0
 
     # 한글
     def RegisterModule(self, *args):
@@ -77,8 +85,9 @@ class FakeApp:
 
 
 class FakeOffice:
-    def __init__(self, fail_on=()):
-        self.fail_on = set(fail_on)
+    def __init__(self, fail_on=(), fail_save=(), user_slides=0):
+        self.fail_on, self.fail_save = set(fail_on), set(fail_save)
+        self.user_slides = user_slides
         self.launched, self.quit_count, self.alive, self.cleared = {}, 0, 0, 0
 
     def dispatch(self, progid):
@@ -112,6 +121,22 @@ def test_hwp_kept_open_and_retried_once(tmp_path):
     # 처음 한 번, b.hwp 의 두 번째 시도, b.hwp 뒤의 새 실행
     assert fake.launched == {"HWPFrame.HwpObject": 3, "PowerPoint.Application": 1}
     assert fake.alive == 0
+
+
+def test_powerpoint_in_use_by_user_is_not_quit(tmp_path):
+    fake = FakeOffice(user_slides=1)
+    pdfs, failed = convert_all([touch(tmp_path, "a.pptx")], str(tmp_path), NullReporter(),
+                               lambda: AppPool(fake.dispatch))
+    assert len(pdfs) == 1 and not failed
+    assert fake.quit_count == 0
+
+
+def test_powerpoint_quits_after_failed_save(tmp_path):
+    fake = FakeOffice(fail_save={"a.pptx"})
+    pdfs, failed = convert_all([touch(tmp_path, "a.pptx")], str(tmp_path), NullReporter(),
+                               lambda: AppPool(fake.dispatch))
+    assert not pdfs and len(failed) == 1
+    assert fake.alive == 0      # 열었던 자료를 닫아야 끌 수 있습니다.
 
 
 def test_pdf_passes_through_and_bad_ones_are_reported(make_pdf, tmp_path):
