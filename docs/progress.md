@@ -2,42 +2,62 @@
 
 ## 이번 세션에서 한 일
 
-PDF 도우미(v3.2.0)를 인사발령 도우미(`cbe_pa_summary`) v3.0.0처럼 기능별 모듈과 자동 테스트 구조로 새로 만들기 위한 **계획까지** 마쳤다. 코드는 아직 바꾸지 않았다.
+구현 계획(`docs/superpowers/plans/2026-12-05-rewrite.md`)의 Task 1~12를 `rewrite` 브랜치에서 모두 구현하고 v3.3.0으로 올렸다. **main 병합과 릴리즈는 하지 않았다.**
 
-- 새 브랜치 `rewrite`를 만들었다(main에서 분기, 기준 커밋 `f0b997e`).
-- 기존 코드(`pdf_helper.py`, 약 2,460줄)를 모두 읽고 비효율을 정리했다. 자세한 표는 설계 문서 1절.
-  - 합치기 화면이 미리보기 그림을 화면 스레드에서 만들어, 쪽이 많으면 창이 멈춤
-  - 쪽마다 위젯 6개를 만들어 수백 쪽이면 배치가 느림
-  - PDF로 변환할 때 파일 하나마다 엑셀·한글 등을 켰다 끔
-  - exe 65MB(`dist/pdf_helper_v3.2.0.exe` = 65,411,104바이트)
-  - 저장 위치 확인·키 처리·끌어다 놓기가 화면마다 반복. 용량 줄이기는 대소문자만 다른 경로를 원본과 다르다고 봄
-- 기존 테스트 56개 모두 통과 확인(전부 비식별화 관련).
-- 작성한 문서
-  - 설계: `docs/superpowers/specs/2026-12-05-rewrite-design.md`
-  - 구현 계획: `docs/superpowers/plans/2026-12-05-rewrite.md` (Task 12개)
+- 기존 단일 파일을 `pdfh/`(화면 없는 처리)와 `pdfh/ui/`(화면)로 나눴다. 진입점은 `pdf_helper.py`.
+- 자동 테스트 56개 → 137개. 모두 통과.
+- 설치된 한글·엑셀·워드·파워포인트로 실제 변환을 확인했고, 끝난 뒤 남은 프로세스는 없었다.
+- 전체 검토는 작성자(클로드) 스스로 했다. 별도 검토자는 쓰지 않았다.
+  - 고친 것 1건: 사용자가 파워포인트를 쓰는 중에 PPT를 변환하면 그 파워포인트까지 꺼질 수 있었다(v3.2.0부터 있던 문제).
 
-### 이번 세션에서 개발자가 정한 것 (사용자가 바로 계획서를 원해 질문 없이 정함)
+## 측정 결과 (개발 PC, Windows 11, 파이썬 3.14.3)
 
-설계 문서 10절 결정 기록에 모두 있다. 요점:
+| 항목 | v3.2.0 | v3.3.0 |
+|---|---|---|
+| 빽빽한 300쪽 PDF: 가장 긴 화면 멈춤 | 3.89~4.00초 | 0.11~0.14초 |
+| 빽빽한 300쪽 PDF: 다 불러오기 | 3.96~4.08초 | 0.54~0.60초 |
+| 오피스·한글 파일 7개 변환 | 28.0 / 25.8초 | 14.7 / 13.5초 |
+| exe 크기 | 65,411,104바이트 | 36,176,636바이트 (약 45% 감소) |
+| 켜지는 시간 (평균) | 4.5~5.0초 | 3.6~3.7초 |
 
-- 이번 계획은 pdf_helper만. 다른 초기 프로젝트(excel_merge, pii_masker, md_converter, edufine_* 등)는 하나씩 따로 계획한다.
-- 패키지 이름 `pdfh/`, 진입점 `pdf_helper.py`는 이름 유지(빌드 설정을 그대로 쓰려고).
-- 기능·화면·버튼 이름·저장 이름 기본값은 그대로. 새 기능 없음.
-- 검증된 비식별화·압축 처리는 동작을 바꾸지 않고 옮긴다.
-- 합치기 미리보기는 캔버스에 직접 그리고, 그림은 백그라운드 일꾼이 만든다. 멈춤 기준 0.2초.
-- 변환할 때 같은 종류 프로그램은 한 번만 켠다.
-- 버전 v3.3.0. exe는 기존보다 커지거나 느려지면 안 된다.
+- 기존 코드와 같은 입력·같은 조작으로 대조한 11개 항목(합치기 전체·선택, 변환, 비식별화, 낱장, 이미지 3종, 압축 3단계)은 모두 같았다. 압축 결과 크기는 800,170 / 224,946 / 236,427바이트로 양쪽이 같다. 대조 도구는 커밋 "기존 코드와 결과를 대조하는 도구 추가"에 있다(기존 코드를 지우면서 함께 지움).
+- exe 크기를 줄인 단계: customtkinter 자료만 넣기 65,416,583 → numpy·pandas 등 제외 43,785,757 → pywin32 화면 모듈 제외 40,727,108 → AVIF·WebP 제외 36,176,627.
+
+## 구현하면서 정한 것 (틀렸다면 생기는 비용)
+
+- 커밋의 공동 작성자 표기는 실제 작성 모델(Sonnet 5.5)로 했다. (표기 차이뿐)
+- 서브에이전트를 쓰지 않아 전체 검토도 자체 검토다. (검토 강도가 약함)
+- `Thumb`에 `rot` 값을 더했다. 크기만으로는 0°와 180°를 구분할 수 없다. (없음)
+- 미리보기 일꾼은 0.5초 쉬면 문서를 닫는다. 원본 파일을 붙잡지 않기 위해서다. (선명한 그림을 다시 만들 때 한 번 더 열기)
+- 한글은 한 번 켠 뒤 그 실행에 타입 정보를 붙인다. (타입 정보를 못 붙이면 없이 사용)
+- pytest는 `--capture=sys`로 돌리고, 창을 못 만들면 건너뛰지 않고 실패한다. (화면 없는 PC에서는 실패)
+- 쪽수를 아직 못 읽은 파일이 있을 때 저장·분리를 누르면 "파일을 읽는 중입니다"를 띄운다. (한 번 더 눌러야 함)
+- 불러오는 중에도 쪽은 파일 목록 순서대로 붙인다. (없음)
+- 칸을 배치하는 동안 미리보기 일꾼을 잠깐 쉬게 한다. (그동안 그림 만들기 지연)
+- 비식별화 미리보기 문서는 파일 내용을 메모리에 읽어 연다. 원본을 붙잡지 않는다. (파일 크기만큼 메모리)
+- 변환 결과 PDF는 모두 한 번 열어 본다. 암호·깨진 파일은 실패 목록으로 간다. (파일마다 한 번 더 열기)
+- 변환 화면도 원본과 같은 이름으로는 저장하지 않는다. (안내창 하나)
+- 새 미리보기 칸의 체크 상자 크기와 간격을 기존 화면에 맞췄다. (모양만)
+- 손상된 오피스 파일의 오류 글은 기존처럼 COM 오류 원문이 나온다. (읽기 어려움)
+- 암호 걸린 엑셀·워드의 대화상자는 막지 않았고 시험하지 않았다. 기존과 같다. (숨은 대화상자에서 기다릴 수 있음)
+- 깨진 `.hwp`는 실제 한글로 시험하지 않았다. 다시 시도·종료 처리는 가짜 객체 테스트로만 확인했다. (한글이 대화상자에서 기다릴 수 있음)
+
+## 미룬 사소한 문제
+
+- 배율이 다른 모니터로 창을 옮기면 미리보기 칸은 다음 배치 때 새 배율로 그려진다.
+- 불러온 원본 이름이 `{이름}_005.pdf` 꼴이고 그 폴더에 낱장 분리하면 원본을 덮어쓸 수 있다. (v3.2.0과 같음)
+- 모든 파일이 변환에 실패해도 "PDF 저장이 완료되었습니다" 아래에 실패 목록이 나온다. (v3.2.0과 같음)
+
+## 이 개발 PC의 참고 사항
+
+- pywin32 타입 정보 캐시가 깨져 있다: `%TEMP%\gen_py\3.14\7D2B6F3C-1D95-4E0C-BF5A-5EE564186FBCx0x1x0` (빈 폴더, 2026-11-30 생성). 지우지 않았다. 이 상태에서 v3.2.0을 소스로 실행하면 한글 변환이 실패한다. v3.3.0은 성공한다.
 
 ## 다음에 할 일
 
-1. **사용자 검토**: 설계 문서와 구현 계획을 읽고 고칠 점을 정한다. 특히 위의 "개발자가 정한 것" 중 바꾸고 싶은 것(버전 번호, 패키지 이름, 범위 등)이 있는지 확인.
-2. **실행 방식 고르기**: 서브에이전트 방식(Task마다 새 구현자와 검토자) 또는 한 세션에서 직접 구현.
-3. **구현**: 계획의 Task 1부터 순서대로. 각 Task는 테스트를 먼저 쓰고 커밋한다.
-   - Task 1~7: 화면 없는 처리 모듈(공통, compose, mask, compress·images·updater, thumbs, convert, pagelist)
-   - Task 8~11: 화면(메인 창, 합치기, 변환·이미지·압축, 비식별화)
-   - Task 12: 진입점, 빌드·크기 줄이기, 기존 결과와 대조, 문서 정리
-4. 구현이 끝나도 **main 병합과 릴리즈는 사용자 확인 후** 따로 한다. main의 `version.json`이 바뀌면 기존 사용자에게 업데이트 안내가 뜨기 때문이다. 릴리즈 순서는 `C:\Dev\CLAUDE.md`를 따른다.
-5. pdf_helper가 끝나면 다른 초기 프로젝트도 같은 방식(브랜치 → 분석 → 설계 → 계획 → 구현)으로 하나씩 진행한다.
+1. **사용자 검토**: `dist\pdf_helper_v3.3.0.exe`를 써 보고 문제가 없는지 확인한다.
+2. 사용자가 확인하면 **main 병합 후 릴리즈**. 릴리즈 순서는 `C:\Dev\CLAUDE.md`를 따른다(초안 릴리즈에 exe를 먼저 올리고, 푸시한 다음 게시). main의 `version.json`이 바뀌면 기존 사용자에게 업데이트 안내가 뜬다.
+3. 위의 미룬 문제를 고칠지 정한다.
+4. 다른 초기 프로젝트(excel_merge, pii_masker, md_converter, edufine_* 등)는 같은 방식으로 하나씩 계획한다.
 
 ## 다른 컴퓨터에서 이어서 하려면
 
@@ -46,9 +66,22 @@ git -C C:\Dev pull
 cd C:\Dev\pdf_helper
 git fetch
 git switch rewrite
-python -m pip install -r requirements.txt pytest pyinstaller
+python -m pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-- 마지막 줄은 지금 기준 `56 passed`가 나와야 한다.
-- 개발 PC 파이썬 3.14.3. 변환 테스트(Task 6, 12)는 한글·엑셀·워드가 설치된 PC에서만 실제로 돈다(없으면 건너뜀).
+- 마지막 줄은 한글·엑셀이 설치된 PC에서 `137 passed`가 나와야 한다(없으면 해당 테스트는 건너뜀).
+- exe 빌드: `build.bat` (결과 `dist\pdf_helper.exe`, 릴리즈 파일 이름은 `pdf_helper_v{버전}.exe`).
+- 300쪽 성능 재기: `python tools/bench_organize.py`
+
+### 묶은 exe 안에서 전체 기능 점검하기
+
+한글·엑셀·워드를 모두 닫은 뒤, `tools/exe_smoke.py`를 `build.bat`과 같은 옵션의 콘솔 exe로 묶어 실행한다.
+
+```powershell
+python -m PyInstaller --noconfirm --clean --onefile --console --name smoke --paths "$PWD" --distpath build\smoke-dist --workpath build\smoke-work --specpath build\smoke-spec --collect-data customtkinter --collect-all tkinterdnd2 --exclude-module pytest --exclude-module lxml --exclude-module numpy --exclude-module pandas --exclude-module openpyxl --exclude-module dateutil --exclude-module yaml --exclude-module psutil --exclude-module sqlite3 --exclude-module pydoc_data --exclude-module win32ui --exclude-module pywin --exclude-module win32uiole --exclude-module dde --exclude-module PIL._avif --exclude-module PIL.AvifImagePlugin --exclude-module PIL._webp --exclude-module PIL.WebPImagePlugin tools\exe_smoke.py
+```
+
+```powershell
+$env:PYTHONUTF8 = '1'; .\build\smoke-dist\smoke.exe
+```
