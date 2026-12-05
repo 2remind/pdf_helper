@@ -1,7 +1,6 @@
 """합치기 화면에 300쪽 PDF를 넣었을 때 가장 긴 멈춤과 다 불러올 때까지의 시간을 잽니다.
 
-    python tools/bench_organize.py            새 화면
-    python tools/bench_organize.py --legacy   기존 v3.2.0 화면
+    python tools/bench_organize.py
 """
 import os
 import sys
@@ -11,8 +10,9 @@ import time
 import pymupdf
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path[:0] = [ROOT, os.path.join(ROOT, "tests"), os.path.join(ROOT, "legacy")]
+sys.path[:0] = [ROOT, os.path.join(ROOT, "tests")]
 
+from pdfh.ui.app import App  # noqa: E402
 from ui_helpers import OFFSCREEN, max_gap, pump  # noqa: E402
 
 PAGES = 300
@@ -29,28 +29,20 @@ def make_pdf(path):
         doc.save(path, deflate=True)
 
 
-def main(legacy):
+def main():
     path = os.path.join(tempfile.mkdtemp(), "큰 문서.pdf")
     make_pdf(path)
-    if legacy:
-        import pdf_helper_v3_2_0 as old
-        old.check_for_update_async = lambda root: None
-        app = old.App()
-        page = app.pages["extract"]
-        done = lambda: len(page.pages) == PAGES and page._img_job is None
-    else:
-        from pdfh.ui.app import App
-        app = App(check_update=False)
-        page = app.pages["extract"]
-        done = lambda: len(page.plist.items) == PAGES and not page.loading()
+    app = App(check_update=False)
+    page = app.pages["extract"]
+    done = lambda: len(page.plist.items) == PAGES and not page.loading()
     app.geometry(OFFSCREEN)
     pump(app, 0.5)
     started = time.perf_counter()
     gap = max_gap(app, lambda: page.fl.add_paths([path]), done, timeout=300)
     total = time.perf_counter() - started
-    print(f"{'기존 v3.2.0' if legacy else '새 화면'}: {PAGES}쪽, 가장 긴 멈춤 {gap:.3f}초, 다 불러오기 {total:.2f}초")
+    print(f"{PAGES}쪽: 가장 긴 멈춤 {gap:.3f}초, 다 불러오기 {total:.2f}초")
     app.destroy()
 
 
 if __name__ == "__main__":
-    main("--legacy" in sys.argv[1:])
+    main()

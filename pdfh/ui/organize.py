@@ -366,10 +366,10 @@ class OrganizePage(BasePage):
         width = int(max(w, 60 * sc) + 12 * sc)
         top = int(15 * sc)
         tags = ("cell", cell.tag)
-        text = cv.create_text(0, top + h + 4 * sc, anchor="n", text=caption, justify="center", fill="#667085",
+        text = cv.create_text(0, top + h + 8 * sc, anchor="n", text=caption, justify="center", fill="#667085",
                               font=(FONT, -round(11 * sc)), width=(self.thumb_w + 10) * sc, tags=tags)
-        check_y = int(cv.bbox(text)[3] + 14 * sc)
-        height = int(check_y + 18 * sc)
+        check_y = int(cv.bbox(text)[3] + 22 * sc)
+        height = int(check_y + 17 * sc)
         cell.background = _round_rect(cv, -width / 2, 0, width / 2, height, 8 * sc,
                                       fill=self.C_NORMAL, outline="", tags=tags)
         cv.tag_lower(cell.background, text)
@@ -388,14 +388,14 @@ class OrganizePage(BasePage):
         mark = cell.tag + "mark"
         cv.delete(mark)
         x, y = cell.x + cell.check[0], cell.y + cell.check[1]
-        r, tags = 9 * sc, ("cell", cell.tag, mark)
-        _round_rect(cv, x - r, y - r, x + r, y + r, 4 * sc, tags=tags, width=2,
-                    fill="#3B8ED0" if checked else "white",
-                    outline="#3B8ED0" if checked else "#949A9F")
+        r, tags = 12 * sc, ("cell", cell.tag, mark)
+        _round_rect(cv, x - r, y - r, x + r, y + r, 5 * sc, tags=tags, width=max(2, round(3 * sc)),
+                    fill="#3B8ED0" if checked else self.C_NORMAL,
+                    outline="#3B8ED0" if checked else "#3E454A")
         if checked:
-            cv.create_line(x - 5 * sc, y, x - 1.5 * sc, y + 4 * sc, x + 5 * sc, y - 4 * sc,
+            cv.create_line(x - 6 * sc, y, x - 2 * sc, y + 5 * sc, x + 6 * sc, y - 5 * sc,
                            fill="white", width=max(2, round(2 * sc)), tags=tags)
-        cv.create_text(x + 14 * sc, y, anchor="w", text="선택", fill="#1F2A44",
+        cv.create_text(x + 18 * sc, y, anchor="w", text="선택", fill="#1F2A44",
                        font=(FONT, -round(13 * sc)), tags=tags)
         cell.checked = checked
 

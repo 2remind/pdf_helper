@@ -1,5 +1,5 @@
 {
-  "version": "3.2.0",
+  "version": "3.3.0",
   "download_url": "https://github.com/2remind/pdf_helper/releases/latest",
-  "notes": "- PDF 비식별화: 상자를 눌러 빼기·다시 넣기\n- 쪽별 편집 추가\n- 가린 곳의 입력 양식 값이 남던 문제 수정 (이전 버전으로 만든 파일은 확인해 주세요)"
+  "notes": "- 쪽이 많은 PDF를 넣어도 화면이 멈추지 않음\n- 같은 종류의 파일 여러 개를 변환할 때 더 빨라짐\n- 실행 파일 크기를 약 45% 줄이고 더 빨리 켜짐"
 }

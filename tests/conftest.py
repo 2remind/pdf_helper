@@ -1,12 +1,5 @@
-import os
-import sys
-
 import pymupdf
 import pytest
-
-# 대조용으로 남겨 둔 기존 코드(legacy/)를 불러옵니다.
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "legacy"))
-
 
 @pytest.fixture
 def make_pdf(tmp_path):
