@@ -1,3 +1,5 @@
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+# fd 캡처를 쓰면 두 번째 Tk 창을 만들 때 init.tcl 을 못 찾는 일이 가끔 생깁니다.
+addopts = "--capture=sys"

@@ -29,3 +29,6 @@ def make_pdf(tmp_path):
         return path
 
     return make
+
+
+from ui_helpers import app, messages  # noqa: E402,F401  (화면 시험 픽스처)
