@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pymupdf
 import pytest
 
-import pdf_helper
+import pdf_helper_v3_2_0 as pdf_helper
 
 
 def make(path, pages=3):

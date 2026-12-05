@@ -3,9 +3,3 @@ tkinterdnd2
 pymupdf
 pillow
 pywin32
-
-# 배포용
-pyinstaller
-
-# 시험용
-pytest

@@ -1,5 +1,5 @@
 """비식별화 상자 상태: 모든 쪽 공통, 쪽별 예외, 쪽 전용."""
-from pdf_helper import MaskBoxes
+from pdf_helper_v3_2_0 import MaskBoxes
 
 A, B, C = (0.1, 0.1, 0.3, 0.3), (0.5, 0.5, 0.9, 0.9), (0.6, 0.1, 0.8, 0.2)
 

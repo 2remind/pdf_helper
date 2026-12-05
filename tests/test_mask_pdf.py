@@ -4,7 +4,7 @@ import os
 import pymupdf
 import pytest
 
-from pdf_helper import MaskBoxes, MaskPage
+from pdf_helper_v3_2_0 import MaskBoxes, MaskPage
 
 TOP = (0, 0, 1, 0.5)
 
@@ -134,7 +134,7 @@ def test_form_field_outside_box_is_kept(tmp_path):
 
 
 def test_format_pages():
-    from pdf_helper import format_pages
+    from pdf_helper_v3_2_0 import format_pages
 
     assert format_pages([2]) == "2"
     assert format_pages([2, 4, 5, 6, 7, 9]) == "2, 4-7, 9"
@@ -163,7 +163,7 @@ def test_several_form_fields_are_all_removed(tmp_path):
 
 def test_source_content_changed_is_rejected(tmp_path):
     """쪽수가 같아도 내용이 바뀌면 상자 위치를 믿을 수 없으므로 저장하지 않습니다."""
-    from pdf_helper import file_digest
+    from pdf_helper_v3_2_0 import file_digest
 
     src, dst = make(tmp_path / "a.pdf"), tmp_path / "b.pdf"
     loaded = file_digest(src)
