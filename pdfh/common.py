@@ -94,8 +94,9 @@ def format_pages(numbers, limit=20):
     return text + " 외" if len(runs) > limit else text
 
 
-def open_pdf(path):
-    doc = pymupdf.open(path)
+def open_pdf(path, data=None):
+    """PDF를 엽니다. data(파일 내용)를 주면 그것으로 열어 파일을 붙잡지 않습니다."""
+    doc = pymupdf.open(path) if data is None else pymupdf.open(stream=data, filetype="pdf")
     if doc.needs_pass:
         doc.close()
         raise ValueError("암호가 걸린 PDF는 처리할 수 없습니다.")

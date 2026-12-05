@@ -1,12 +1,11 @@
-"""비식별화 화면 조작. 화면을 실제로 만들어 확인합니다. (화면이 없는 환경에서는 건너뜀)"""
+"""비식별화 화면 조작. 화면을 실제로 만들어 확인합니다."""
 import os
-import tkinter
 from types import SimpleNamespace
 
 import pymupdf
 import pytest
 
-import pdf_helper_v3_2_0 as pdf_helper
+from pdfh.ui import mask_page, widgets
 
 
 def make(path, pages=3):
@@ -16,30 +15,6 @@ def make(path, pages=3):
     doc.save(path)
     doc.close()
     return str(path)
-
-
-@pytest.fixture(scope="module")
-def app():
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(pdf_helper, "check_for_update_async", lambda root: None)
-        try:
-            window = pdf_helper.App()
-        except tkinter.TclError as error:
-            pytest.skip(f"화면을 만들 수 없습니다: {error}")
-        yield window
-        window.destroy()
-
-
-@pytest.fixture
-def messages(monkeypatch):
-    """대화상자를 띄우지 않고 기록만 합니다. answer 는 예/아니오의 답입니다."""
-    log = SimpleNamespace(shown=[], asked=[], answer=True)
-    for name in ("showinfo", "showwarning", "showerror"):
-        monkeypatch.setattr(pdf_helper.messagebox, name,
-                            lambda title, text, name=name: log.shown.append((name, text)))
-    monkeypatch.setattr(pdf_helper.messagebox, "askyesno",
-                        lambda title, text: log.asked.append(text) or log.answer)
-    return log
 
 
 @pytest.fixture
@@ -293,7 +268,7 @@ def test_new_file_resets(page, tmp_path):
 
 def test_run_with_nothing_on_shows_message_without_dialog(page, messages, monkeypatch):
     asked = []
-    monkeypatch.setattr(pdf_helper.filedialog, "asksaveasfilename",
+    monkeypatch.setattr(widgets.filedialog, "asksaveasfilename",
                         lambda **kw: asked.append(kw) or "")
     drag(page, (0.1, 0.1), (0.4, 0.3))
     click(page, (0.2, 0.2))
@@ -303,7 +278,7 @@ def test_run_with_nothing_on_shows_message_without_dialog(page, messages, monkey
 
 def test_run_saves_and_reports_unmasked_pages(app, page, messages, monkeypatch, tmp_path):
     out = str(tmp_path / "out.pdf")
-    monkeypatch.setattr(pdf_helper.filedialog, "asksaveasfilename", lambda **kw: out)
+    monkeypatch.setattr(widgets.filedialog, "asksaveasfilename", lambda **kw: out)
     # 시험에는 mainloop 가 없어 다른 스레드에서 화면을 부를 수 없으므로 바로 실행합니다.
     monkeypatch.setattr(app, "run_bg", lambda work, done, msg="": done(work(), None))
     drag(page, (0.0, 0.0), (1.0, 0.2))
@@ -348,7 +323,7 @@ def test_page_navigation_shown_only_in_per_page_mode(app, page):
 
 def test_run_refuses_file_changed_after_load(app, page, messages, monkeypatch, tmp_path):
     out = str(tmp_path / "out.pdf")
-    monkeypatch.setattr(pdf_helper.filedialog, "asksaveasfilename", lambda **kw: out)
+    monkeypatch.setattr(widgets.filedialog, "asksaveasfilename", lambda **kw: out)
 
     def run_now(work, done, msg=""):
         try:
@@ -380,3 +355,32 @@ def test_result_view_warns_when_page_one_differs(page):
     assert "1쪽의 실제 결과는 '쪽별 편집'에서 확인" in page.info.cget("text")
     page.set_mode(True)
     assert "실제 결과" not in page.info.cget("text")
+
+
+def test_page_flip_reuses_open_document(page, tmp_path, monkeypatch):
+    page.load(make(tmp_path / "many.pdf", pages=25))
+    opened = []
+    real = mask_page.open_pdf
+    monkeypatch.setattr(mask_page, "open_pdf", lambda *a: opened.append(a) or real(*a))
+    monkeypatch.setattr(pymupdf, "open", lambda *a, **kw: pytest.fail("쪽을 넘길 때 다시 열었습니다."))
+    page.set_mode(True)
+    for n in range(1, 21):
+        page.go(n)
+        assert page.view is not None
+    assert opened == []
+
+
+def test_loaded_source_is_not_locked(page, tmp_path):
+    """열어 둔 채여도 원본의 이름 바꾸기·삭제가 막히지 않아야 합니다."""
+    os.rename(page.src, tmp_path / "옮김.pdf")
+
+
+def test_failed_load_keeps_previous_file(page, tmp_path, messages):
+    before = page.src
+    broken = tmp_path / "깨짐.pdf"
+    broken.write_bytes(b"%PDF-1.4 broken")
+    page.load(str(broken))
+    assert messages.shown[-1][0] == "showerror" and page.src == before
+    page.set_mode(True)
+    page.go(2)
+    assert page.view is not None

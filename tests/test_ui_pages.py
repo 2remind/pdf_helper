@@ -10,8 +10,8 @@ def done(app, messages):
 
 
 def test_menu_order(app):
-    keys = [k for k in app.pages if k != "mask"]
-    assert keys == ["extract", "merge", "image", "compress"]
+    assert list(app.pages) == ["extract", "merge", "mask", "image", "compress"]
+    assert app.buttons["mask"].cget("text") == "⬛  PDF 비식별화"
     assert app.buttons["merge"].cget("text") == "📎  PDF로 변환하기"
 
 

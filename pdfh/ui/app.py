@@ -13,12 +13,14 @@ from pdfh.common import BG
 from pdfh.ui.compress_page import CompressPage
 from pdfh.ui.convert_page import ConvertPage
 from pdfh.ui.image_page import ImagePage
+from pdfh.ui.mask_page import MaskPage
 from pdfh.ui.organize import OrganizePage
 
 # (키, 버튼 이름, 화면 클래스) - 이 순서대로 왼쪽 메뉴에 표시됩니다.
 MENU = [
     ("extract", "✂  합치기·분리하기·회전하기", OrganizePage),
     ("merge", "📎  PDF로 변환하기", ConvertPage),
+    ("mask", "⬛  PDF 비식별화", MaskPage),
     ("image", "🖼  이미지 변환하기", ImagePage),
     ("compress", "🗜  용량 줄이기", CompressPage),
 ]
