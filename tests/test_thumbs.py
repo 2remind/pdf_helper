@@ -107,3 +107,13 @@ def test_render_failure_reports_file_once(make_pdf, monkeypatch):
     got = drain(w, lambda rs: w.pending() == 0 and rs)
     assert sum(isinstance(r, FileError) for r in got) == 1
     w.close()
+
+
+def test_hold_pauses_new_work(make_pdf):
+    w = ThumbWorker()
+    with w.hold():
+        w.add_file(str(make_pdf(pages=3)))
+        time.sleep(0.3)
+        assert w.poll() == [] and w.pending() > 0
+    drain(w, lambda rs: len(thumbs(rs)) == 3)
+    w.close()

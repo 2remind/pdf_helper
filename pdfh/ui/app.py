@@ -10,9 +10,12 @@ from tkinterdnd2 import TkinterDnD
 
 from pdfh import __version__, updater
 from pdfh.common import BG
+from pdfh.ui.organize import OrganizePage
 
 # (키, 버튼 이름, 화면 클래스) - 이 순서대로 왼쪽 메뉴에 표시됩니다.
-MENU = []
+MENU = [
+    ("extract", "✂  합치기·분리하기·회전하기", OrganizePage),
+]
 
 _POLL_MS = 30
 
@@ -41,6 +44,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
         self.geometry("1240x760")
         self.minsize(1100, 680)
         self._calls = queue.SimpleQueue()   # 다른 스레드가 화면 스레드에 맡긴 일
+        self.jobs = 0                       # 실행 중인 백그라운드 작업 수
 
         side = ctk.CTkFrame(self, width=220, corner_radius=0, fg_color="#1F2A44")
         side.pack(side="left", fill="y")
@@ -122,6 +126,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
 
     def run_bg(self, work, done, msg="작업 중..."):
         """오래 걸리는 work() 를 별도 스레드에서 실행하고, 끝나면 화면 스레드에서 done(결과, 오류)."""
+        self.jobs += 1
         self.status.configure(text=msg)
         self._determinate = False
         self.progress.configure(mode="indeterminate")
@@ -135,6 +140,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
                 result, error = None, e
 
             def finish():
+                self.jobs -= 1
                 self.progress.stop()
                 self.progress.pack_forget()
                 self.status.configure(text="준비됨")

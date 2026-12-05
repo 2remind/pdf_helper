@@ -5,6 +5,7 @@
 import itertools
 import queue
 import threading
+from contextlib import contextmanager
 from dataclasses import dataclass
 
 import pymupdf
@@ -14,6 +15,7 @@ from pdfh.common import open_pdf, render_page
 
 THUMB_BOX = (180, 252)   # 작은 그림이 들어가는 상자
 IDLE_CLOSE_SEC = 0.5     # 일이 없으면 이만큼 뒤에 문서를 닫아 원본 파일을 놓아줍니다.
+MAX_HOLD_SEC = 1.0       # 화면이 쉬어 달라고 해도 이보다 오래 기다리지는 않습니다.
 
 # 우선순위 (작을수록 먼저)
 _STOP, _CONTROL, _SOON, _LATER = -1, 0, 1, 2
@@ -76,6 +78,8 @@ class ThumbWorker:
         self._docs = {}           # 파일 -> 열어 둔 문서 (일꾼 스레드 전용)
         self._made = set()        # 이미 만든 작은 그림 (일꾼 스레드 전용)
         self._failed = set()      # 오류를 알린 (파일, 번호). 남은 작업은 버립니다.
+        self._go = threading.Event()
+        self._go.set()
         self._thread = threading.Thread(target=self._run, daemon=True)
         self._thread.start()
 
@@ -107,6 +111,18 @@ class ThumbWorker:
             token = self._sharp_token[(path, no)] = next(self._seq)
         self._put(_CONTROL, "sharp", path, generation, no, rot, tuple(size), token)
 
+    @contextmanager
+    def hold(self):
+        """화면이 칸을 많이 그리는 동안 일꾼을 잠깐 쉬게 합니다.
+        PyMuPDF 는 그림을 만드는 동안 파이썬 잠금(GIL)을 놓지 않아, 함께 돌면 화면이 몇 배 느려집니다."""
+        was_going = self._go.is_set()
+        self._go.clear()
+        try:
+            yield
+        finally:
+            if was_going:
+                self._go.set()
+
     def poll(self):
         """지금까지 나온 결과를 모두 가져갑니다. (기다리지 않음)"""
         results = []
@@ -123,6 +139,7 @@ class ThumbWorker:
     def close(self):
         with self._lock:
             self._generation.clear()
+        self._go.set()
         self._put(_STOP, "stop", None, None)
         self._thread.join(5)
 
@@ -139,6 +156,7 @@ class ThumbWorker:
             except queue.Empty:
                 self._close_all()
                 continue
+            self._go.wait(MAX_HOLD_SEC)
             _, _, kind, path, generation, args = job
             try:
                 if kind == "stop":
