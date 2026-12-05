@@ -2,7 +2,7 @@
 
 ## 이번 세션에서 한 일
 
-구현 계획(`docs/superpowers/plans/2026-12-05-rewrite.md`)의 Task 1~12를 `rewrite` 브랜치에서 모두 구현하고 v3.3.0으로 올렸다. **main 병합과 릴리즈는 하지 않았다.**
+구현 계획(`docs/superpowers/plans/2026-12-05-rewrite.md`)의 Task 1~12를 `rewrite` 브랜치에서 모두 구현하고 v3.3.0으로 올렸다. 이어서 **main에 병합하고 [v3.3.0을 릴리즈](https://github.com/2remind/pdf_helper/releases/tag/v3.3.0)했다**(2026-12-05). 게시된 exe를 내려받아 로컬 빌드와 같은 파일임을 확인했다.
 
 - 기존 단일 파일을 `pdfh/`(화면 없는 처리)와 `pdfh/ui/`(화면)로 나눴다. 진입점은 `pdf_helper.py`.
 - 자동 테스트 56개 → 137개. 모두 통과.
@@ -54,18 +54,17 @@
 
 ## 다음에 할 일
 
-1. **사용자 검토**: `dist\pdf_helper_v3.3.0.exe`를 써 보고 문제가 없는지 확인한다.
-2. 사용자가 확인하면 **main 병합 후 릴리즈**. 릴리즈 순서는 `C:\Dev\CLAUDE.md`를 따른다(초안 릴리즈에 exe를 먼저 올리고, 푸시한 다음 게시). main의 `version.json`이 바뀌면 기존 사용자에게 업데이트 안내가 뜬다.
-3. 위의 미룬 문제를 고칠지 정한다.
-4. 다른 초기 프로젝트(excel_merge, pii_masker, md_converter, edufine_* 등)는 같은 방식으로 하나씩 계획한다.
+1. 릴리즈한 v3.3.0을 써 보고 문제가 있으면 고친다.
+2. 위의 미룬 문제를 고칠지 정한다.
+3. 다른 초기 프로젝트(excel_merge, pii_masker, md_converter, edufine_* 등)는 같은 방식으로 하나씩 계획한다.
 
 ## 다른 컴퓨터에서 이어서 하려면
 
 ```powershell
 git -C C:\Dev pull
 cd C:\Dev\pdf_helper
-git fetch
-git switch rewrite
+git switch main
+git pull
 python -m pip install -r requirements-dev.txt
 python -m pytest -q
 ```
