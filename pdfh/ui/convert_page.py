@@ -1,0 +1,65 @@
+"""PDF로 변환하기 화면."""
+import shutil
+import tempfile
+import tkinter as tk
+from tkinter import messagebox
+
+import customtkinter as ctk
+
+from pdfh.compose import merge_files
+from pdfh.convert import FILETYPES, convert_all
+from pdfh.ui.widgets import BasePage, FileList, ask_save_pdf
+
+
+class ConvertPage(BasePage):
+    def __init__(self, master, app):
+        super().__init__(master, app, "PDF로 변환하기",
+                         "PDF, 한글, 파워포인트, 엑셀, 워드, 이미지 파일을 목록에 담고 순서를 정해 하나의 PDF로 저장합니다.\n"
+                         "※ 한글 파일 추가 시 접근 허용 팝업이 뜨면 허용을 눌러주세요.")
+        self.fl = FileList(self, FILETYPES)
+        self.fl.pack(fill="both", expand=True, padx=28)
+
+        # 쪽 번호 옵션 (기본값: 체크 해제 = 번호 없음)
+        self.num_var = tk.BooleanVar(self, False)
+        ctk.CTkCheckBox(self, text="쪽 번호 넣기  (아래쪽 가운데에 '1/전체쪽수' 형태로 표시)",
+                        variable=self.num_var).pack(pady=(14, 0))
+
+        ctk.CTkButton(self, text="목록 순서대로 PDF 저장", height=44,
+                      font=ctk.CTkFont(size=15, weight="bold"),
+                      command=self.save).pack(pady=18)
+        self.enable_drop()
+
+    def handle_drop(self, paths):
+        added, skipped = self.fl.add_paths(paths)
+        if skipped:
+            messagebox.showinfo("안내", f"{added}개를 추가했습니다.\n"
+                                        f"지원하지 않는 형식이거나 폴더인 {skipped}개는 건너뛰었습니다.")
+
+    def save(self):
+        paths = list(self.fl.paths)
+        if not paths:
+            return messagebox.showinfo("안내", "먼저 파일을 추가해 주세요.")
+        out = ask_save_pdf("합친문서.pdf", paths)
+        if not out:
+            return
+        numbering = self.num_var.get()  # 별도 스레드에서 화면 값을 읽지 않도록 미리 가져옴
+
+        def work():
+            tmp = tempfile.mkdtemp()
+            try:
+                pdfs, failed = convert_all(paths, tmp, self.app)
+                self.app.busy("PDF 저장 중...")
+                merge_files(pdfs, out, numbering)   # 합쳐진 결과의 순서대로 1/전체쪽수
+            finally:
+                shutil.rmtree(tmp, ignore_errors=True)
+            return failed
+
+        def done(failed, err):
+            if err:
+                return messagebox.showerror("오류", str(err))
+            msg = "PDF 저장이 완료되었습니다."
+            if failed:
+                msg += "\n\n처리하지 못한 파일:\n" + "\n".join(failed)
+            messagebox.showinfo("완료", msg)
+
+        self.app.run_bg(work, done, "PDF를 만드는 중...")

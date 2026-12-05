@@ -1,0 +1,75 @@
+import pymupdf
+from PIL import Image
+
+from pdfh.ui import image_page, widgets
+from ui_helpers import wait_until
+
+
+def done(app, messages):
+    wait_until(app, lambda: messages.shown and messages.shown[-1][0] != "showwarning" and not app.jobs)
+
+
+def test_menu_order(app):
+    keys = [k for k in app.pages if k != "mask"]
+    assert keys == ["extract", "merge", "image", "compress"]
+    assert app.buttons["merge"].cget("text") == "📎  PDF로 변환하기"
+
+
+def test_convert_page_merges_pdf_and_image(app, make_pdf, tmp_path, monkeypatch, messages):
+    img = tmp_path / "사진.png"
+    Image.new("RGB", (100, 200)).save(img)
+    locked = make_pdf("암호.pdf", password="1")
+    page = app.pages["merge"]
+    page.fl.clear()
+    page.fl.add_paths([str(make_pdf(pages=2)), str(locked), str(img)])
+    out = tmp_path / "합친문서.pdf"
+    asked = {}
+    monkeypatch.setattr(widgets.filedialog, "asksaveasfilename", lambda **kw: asked.update(kw) or str(out))
+    page.num_var.set(True)
+    page.save()
+    done(app, messages)
+    kind, text = messages.shown[-1]
+    assert kind == "showinfo" and "처리하지 못한 파일:\n암호.pdf" in text
+    assert asked["initialfile"] == "합친문서.pdf"
+    with pymupdf.open(out) as d:
+        assert d.page_count == 3 and "3/3" in d[2].get_text()
+    page.fl.clear()
+    page.num_var.set(False)
+
+
+def test_convert_page_needs_files(app, messages):
+    page = app.pages["merge"]
+    page.fl.clear()
+    page.save()
+    assert messages.shown[-1] == ("showinfo", "먼저 파일을 추가해 주세요.")
+
+
+def test_compress_page_rejects_same_name_case_insensitive(app, make_pdf, monkeypatch, messages):
+    src = make_pdf("원본.pdf")
+    page = app.pages["compress"]
+    page.load(str(src))
+    monkeypatch.setattr(widgets.filedialog, "asksaveasfilename", lambda **kw: str(src).upper())
+    page.run()
+    assert messages.shown[-1] == ("showwarning", "원본 파일과 다른 이름으로 저장해 주세요.")
+
+
+def test_compress_page_saves_and_reports(app, make_pdf, tmp_path, monkeypatch, messages):
+    src = make_pdf("압축.pdf")
+    page = app.pages["compress"]
+    page.load(str(src))
+    assert "압축.pdf  (" in page.name.cget("text")
+    out = tmp_path / "압축_압축.pdf"
+    monkeypatch.setattr(widgets.filedialog, "asksaveasfilename", lambda **kw: str(out))
+    page.run()
+    done(app, messages)
+    assert messages.shown[-1][0] == "showinfo" and "→" in messages.shown[-1][1] and out.exists()
+
+
+def test_image_page_exports(app, make_pdf, tmp_path, monkeypatch, messages):
+    page = app.pages["image"]
+    page.load(str(make_pdf("이미지.pdf", 2)))
+    monkeypatch.setattr(image_page.filedialog, "askdirectory", lambda **kw: str(tmp_path))
+    page.convert()
+    done(app, messages)
+    assert messages.shown[-1] == ("showinfo", "2장의 이미지를 저장했습니다.")
+    assert (tmp_path / "이미지_002.jpg").exists()
