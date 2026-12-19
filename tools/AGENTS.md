@@ -10,6 +10,9 @@
 | File | 설명 |
 |---|---|
 | `bench_organize.py` | 300쪽 PDF에서 가장 긴 화면 멈춤과 불러오기 시간 측정 |
+| `make_msix.py` | Microsoft Store용 MSIX 만들기 |
+| `make_notices.py` | 오픈소스 라이선스 고지 생성 |
+| `make_store_screenshots.py` | 스토어 스크린샷 생성 |
 | `exe_smoke.py` | 묶은 exe 안에서 전체 기능 점검 |
 
 ## For AI Agents

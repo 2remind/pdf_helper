@@ -8,13 +8,19 @@ from types import SimpleNamespace
 import customtkinter as ctk
 from tkinterdnd2 import TkinterDnD
 
-from pdfh import __version__, updater
+from pdfh import __version__
 from pdfh.common import BG
+from pdfh.ui.about import show_about
 from pdfh.ui.compress_page import CompressPage
 from pdfh.ui.convert_page import ConvertPage
 from pdfh.ui.image_page import ImagePage
 from pdfh.ui.mask_page import MaskPage
 from pdfh.ui.organize import OrganizePage
+
+try:
+    from pdfh import updater
+except ImportError:      # 스토어용 빌드에는 넣지 않습니다 (업데이트는 스토어가 맡습니다).
+    updater = None
 
 # (키, 버튼 이름, 화면 클래스) - 이 순서대로 왼쪽 메뉴에 표시됩니다.
 MENU = [
@@ -48,7 +54,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
     def __init__(self, menu=None, check_update=True):
         super().__init__()
         self.TkdndVersion = TkinterDnD._require(self)  # 드래그앤드롭 기능 켜기
-        self.title("PDF 도우미")
+        self.title("PDF 편집 도우미")
         self.geometry("1240x760")
         self.minsize(1100, 680)
         self._calls = queue.SimpleQueue()   # 다른 스레드가 화면 스레드에 맡긴 일
@@ -57,8 +63,12 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
         side = ctk.CTkFrame(self, width=220, corner_radius=0, fg_color="#1F2A44")
         side.pack(side="left", fill="y")
         side.pack_propagate(False)
-        ctk.CTkLabel(side, text="PDF 도우미", text_color="white",
-                     font=ctk.CTkFont(size=24, weight="bold")).pack(pady=(30, 24))
+        ctk.CTkLabel(side, text="PDF 편집 도우미", text_color="white",
+                     font=ctk.CTkFont(size=22, weight="bold")).pack(pady=(30, 24))
+
+        ctk.CTkButton(side, text="ⓘ  정보·라이선스", anchor="w", height=36, fg_color="transparent",
+                      hover_color="#33415F", command=lambda: show_about(self)
+                      ).pack(side="bottom", fill="x", padx=8, pady=8)
 
         main = ctk.CTkFrame(self, corner_radius=0, fg_color=BG)
         main.pack(side="left", fill="both", expand=True)
@@ -81,7 +91,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
         if menu:
             self.show(menu[0][0])
         self._poll_job = self.after(_POLL_MS, self._run_calls)
-        if check_update:   # 창이 뜬 뒤 새 버전 확인 (뒤에서 조용히 진행)
+        if check_update and updater:   # 창이 뜬 뒤 새 버전 확인 (뒤에서 조용히 진행)
             updater.check_async(SimpleNamespace(after=lambda ms, call: self.post(call)), __version__,
                                 lambda info: show_update_popup(info, __version__, self))
 

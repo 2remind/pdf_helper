@@ -17,7 +17,7 @@ def test_menu_switch():
     win = App(menu=[("a", "가", Blank), ("b", "나", Blank)], check_update=False)
     win.geometry(OFFSCREEN)
     pump(win, 0.2)
-    assert win.title() == "PDF 도우미" and win.pages["a"].winfo_ismapped()
+    assert win.title() == "PDF 편집 도우미" and win.pages["a"].winfo_ismapped()
     win.show("b")
     pump(win, 0.1)
     assert win.pages["b"].winfo_ismapped() and not win.pages["a"].winfo_ismapped()
@@ -94,3 +94,15 @@ def test_update_popup(monkeypatch, messages, answer):
     show_update_popup({"version": "9.0.0", "download_url": "u", "notes": "- 가\\n- 나"}, "3.3.0", None)
     assert "현재 버전: 3.3.0\n최신 버전: 9.0.0\n\n[변경 내용]\n- 가\n- 나" in messages.asked[-1]
     assert opened == (["u"] if answer else [])
+
+
+def test_about_window_shows_license_and_source(app):
+    from pdfh import __version__
+    from pdfh.ui.about import show_about
+    win = show_about(app)
+    pump(win, 0.3)
+    box = next(w for w in win.winfo_children() if w.__class__.__name__ == "CTkTextbox")
+    text = box.get("1.0", "end")
+    assert f"releases/tag/v{__version__}" in text and "보증" in text
+    assert "GNU AFFERO GENERAL PUBLIC LICENSE" in text and "MuPDF" in text
+    win.destroy()

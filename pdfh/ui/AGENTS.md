@@ -10,6 +10,7 @@ customtkinter 화면입니다.
 | File | 설명 |
 |---|---|
 | `app.py` | 메인 창, 왼쪽 메뉴, 상태 줄, 백그라운드 작업 실행 |
+| `about.py` | 정보·라이선스 창 |
 | `widgets.py` | 공용 부품(파일 목록, 화면 틀, 저장 위치 묻기) |
 | `organize.py` | 합치기·분리·회전 화면 |
 | `convert_page.py` | PDF 변환 화면 |
