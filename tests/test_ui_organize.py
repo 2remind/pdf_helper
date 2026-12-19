@@ -1,5 +1,6 @@
 import time
 
+import customtkinter as ctk
 import pymupdf
 import pytest
 
@@ -190,3 +191,19 @@ def test_300_dense_pages_never_block(app, organize, tmp_path):
                   until=lambda: not organize.loading(), timeout=60)
     print(f"가장 긴 멈춤 {gap:.3f}초")
     assert gap < 0.2 and len(organize.plist.items) == 300
+
+
+def test_display_scaling_change_redraws_cells(organize, make_pdf, app):
+    organize.fl.add_paths([str(make_pdf(pages=2))])
+    wait_loaded(app, organize)
+    first = organize.plist.items[0]
+    width, height = organize.picture_size(first)
+    columns = organize.columns()
+    try:
+        ctk.set_widget_scaling(1.05)      # 배율이 다른 모니터로 옮겼을 때와 같은 알림이 옵니다.
+        pump(app, 0.5)
+        assert organize.picture_size(first)[0] > width * 1.03 and organize.columns() == columns
+    finally:
+        ctk.set_widget_scaling(1.0)
+        pump(app, 0.5)
+    assert organize.picture_size(first) == (width, height)

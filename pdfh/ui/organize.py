@@ -343,6 +343,13 @@ class OrganizePage(BasePage):
         except Exception:
             return 1.0
 
+    def _set_scaling(self, *args, **kwargs):
+        """디스플레이 배율이 바뀌면(배율이 다른 모니터로 창을 옮김 등) CustomTkinter 가 부릅니다."""
+        super()._set_scaling(*args, **kwargs)
+        if self._size_job:
+            self.after_cancel(self._size_job)
+        self._size_job = self.after(60, self._apply_size)
+
     def _display_size(self, item):
         """지금 비율에서 그 쪽 그림이 화면에 차지할 크기(실제 픽셀)."""
         w, h = fit_size(*self.dims[item.path][item.no], item.rot)
@@ -428,7 +435,7 @@ class OrganizePage(BasePage):
                 self._tag_no += 1
                 cell = self.cells[item] = Cell(f"c{self._tag_no}")
             caption, size = self._caption(index, item), self._display_size(item)
-            signature = (caption, size, item.rot, self.thumb_w)
+            signature = (caption, size, item.rot, self.thumb_w, self._scaling())
             if cell.signature != signature:
                 self._draw_cell(cell, item, caption, size)
                 cell.signature = signature
@@ -774,7 +781,8 @@ class OrganizePage(BasePage):
         if not folder:
             return
         numbering, total = self.num_var.get(), len(self.plist.items)
-        self.app.run_bg(lambda: compose.split_pages(refs, orders, folder, numbering, total, self.app),
+        keep = list(self.fl.paths)
+        self.app.run_bg(lambda: compose.split_pages(refs, orders, folder, numbering, total, self.app, keep),
                         lambda made, e: messagebox.showerror("오류", str(e)) if e
                         else messagebox.showinfo("완료", f"선택한 {len(made)}쪽을 낱장 파일로 분리했습니다."),
                         "분리 저장 중...")

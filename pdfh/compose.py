@@ -71,10 +71,16 @@ def build_pdf(refs, out, numbering, rep):
             doc.close()
 
 
-def split_pages(refs, orders, folder, numbering, total, rep):
+def _key(path):
+    return os.path.normcase(os.path.abspath(path))
+
+
+def split_pages(refs, orders, folder, numbering, total, rep, keep=()):
     """쪽마다 파일 하나로 저장하고 만든 파일 경로를 돌려줍니다.
-    orders: 각 쪽의 미리보기 순서 번호(1부터), total: 미리보기의 전체 쪽수. 쪽 번호를 찍을 때 씁니다."""
+    orders: 각 쪽의 미리보기 순서 번호(1부터), total: 미리보기의 전체 쪽수. 쪽 번호를 찍을 때 씁니다.
+    keep: 덮어쓰면 안 되는 원본 파일들. 이름이 겹치면 _2, _3 을 붙여 피합니다."""
     docs, used, made = {}, set(), []
+    originals = {_key(p) for p in [*keep, *(r.path for r in refs)]}
     try:
         for k, (ref, order) in enumerate(zip(refs, orders)):
             rep.step(k, len(refs), "분리 저장 중")
@@ -83,7 +89,7 @@ def split_pages(refs, orders, folder, numbering, total, rep):
             # 원래 쪽 번호를 파일명에 사용 (예: 문서_005.pdf). 이름이 겹치면 _2, _3 을 붙임
             base = f"{os.path.splitext(os.path.basename(ref.path))[0]}_{ref.no + 1:03d}"
             name, c = base, 2
-            while name.lower() in used:
+            while name.lower() in used or _key(os.path.join(folder, name + ".pdf")) in originals:
                 name = f"{base}_{c}"
                 c += 1
             used.add(name.lower())

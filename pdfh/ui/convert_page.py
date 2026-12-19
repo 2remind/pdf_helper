@@ -49,17 +49,18 @@ class ConvertPage(BasePage):
             try:
                 pdfs, failed = convert_all(paths, tmp, self.app)
                 self.app.busy("PDF 저장 중...")
-                merge_files(pdfs, out, numbering)   # 합쳐진 결과의 순서대로 1/전체쪽수
+                count = merge_files(pdfs, out, numbering)   # 합쳐진 결과의 순서대로 1/전체쪽수
             finally:
                 shutil.rmtree(tmp, ignore_errors=True)
-            return failed
+            return count, failed
 
-        def done(failed, err):
+        def done(result, err):
             if err:
                 return messagebox.showerror("오류", str(err))
-            msg = "PDF 저장이 완료되었습니다."
-            if failed:
-                msg += "\n\n처리하지 못한 파일:\n" + "\n".join(failed)
-            messagebox.showinfo("완료", msg)
+            count, failed = result
+            detail = "\n\n처리하지 못한 파일:\n" + "\n".join(failed) if failed else ""
+            if not count:      # 쪽이 하나도 없으면 저장되지 않습니다.
+                return messagebox.showwarning("안내", "PDF를 저장하지 못했습니다." + detail)
+            messagebox.showinfo("완료", "PDF 저장이 완료되었습니다." + detail)
 
         self.app.run_bg(work, done, "PDF를 만드는 중...")

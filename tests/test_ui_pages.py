@@ -73,3 +73,20 @@ def test_image_page_exports(app, make_pdf, tmp_path, monkeypatch, messages):
     done(app, messages)
     assert messages.shown[-1] == ("showinfo", "2장의 이미지를 저장했습니다.")
     assert (tmp_path / "이미지_002.jpg").exists()
+
+
+def test_convert_page_reports_when_nothing_converted(app, tmp_path, monkeypatch, messages):
+    broken = tmp_path / "깨진.pdf"
+    broken.write_bytes(b"not a pdf")
+    out = tmp_path / "결과.pdf"
+    app.show("merge")
+    page = app.pages["merge"]
+    page.fl.clear()
+    page.fl.add_paths([str(broken)])
+    monkeypatch.setattr(widgets.filedialog, "asksaveasfilename", lambda **kw: str(out))
+    page.save()
+    wait_until(app, lambda: messages.shown)
+    page.fl.clear()
+    kind, text = messages.shown[-1]
+    assert kind == "showwarning" and "저장하지 못했습니다" in text and "깨진.pdf" in text
+    assert "완료" not in text and not out.exists()

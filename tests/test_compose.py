@@ -55,3 +55,13 @@ def test_merge_files_in_order(make_pdf, tmp_path):
 def test_merge_files_empty_list_saves_nothing(tmp_path):
     assert merge_files([], str(tmp_path / "x.pdf"), False) == 0
     assert not (tmp_path / "x.pdf").exists()
+
+
+def test_split_does_not_overwrite_listed_originals(make_pdf, tmp_path):
+    a = make_pdf("문서.pdf", 3)
+    other = make_pdf("문서_002.PDF", 1, folder=a.parent)
+    before = other.read_bytes()
+    files = split_pages([PageRef(str(a), 1)], [2], a.parent.as_posix(), False, 3, NullReporter(),
+                        keep=[str(a), str(other)])
+    assert [Path(f).name for f in files] == ["문서_002_2.pdf"]
+    assert other.read_bytes() == before
