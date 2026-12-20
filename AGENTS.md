@@ -10,6 +10,9 @@ PDF 합치기·분리·회전·변환·비식별화·용량 줄이기를 하는 
 |---|---|
 | `pdf_helper.py` | 진입점 |
 | `build.bat` | PyInstaller 빌드. 쓰지 않는 모듈을 제외해 exe 크기를 줄임 |
+| `msix/`, `tools/make_msix.py` | Microsoft Store용 MSIX 만들기 (`build.bat store` 다음에 실행) |
+| `LICENSE`, `THIRD_PARTY_NOTICES.txt` | exe·MSIX에 함께 넣는 라이선스 (`tools/make_notices.py`로 생성) |
+| `docs/store_listing.md` | 스토어 제출 문구 |
 | `version.json` | 새 버전 확인용 정보 |
 | `pyproject.toml` | pytest 설정(`--capture=sys`) |
 | `requirements.txt / requirements-dev.txt` | 실행 / 개발 의존성 |
@@ -48,4 +51,5 @@ PDF 합치기·분리·회전·변환·비식별화·용량 줄이기를 하는 
 - 작업 지침은 상위 작업 폴더의 `CLAUDE.md`(별도 저장소)를 따릅니다.
 - 버전을 올려 푸시하기 전에 `version.json`, `README.md`, `docs/change.md`, `images/screenshot.png`를 살펴보고 필요한 것은 함께 커밋합니다.
 - GitHub 릴리즈는 초안 릴리즈에 새 파일을 먼저 올리고, 소스와 `version.json`을 푸시한 다음 바로 게시합니다.
+- 스토어용 빌드는 `build.bat store`(새 버전 확인 제외). 새 버전마다 스토어 제출과 GitHub 릴리즈를 함께 합니다.
 - 릴리즈 파일 이름은 `pdf_helper_v버전.exe`입니다.
