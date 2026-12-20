@@ -32,7 +32,7 @@ def make_pdf(path):
 def main():
     path = os.path.join(tempfile.mkdtemp(), "큰 문서.pdf")
     make_pdf(path)
-    app = App(check_update=False)
+    app = App()
     page = app.pages["extract"]
     done = lambda: len(page.plist.items) == PAGES and not page.loading()
     app.geometry(OFFSCREEN)

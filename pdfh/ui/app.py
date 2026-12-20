@@ -1,14 +1,10 @@
 """메인 창: 왼쪽 메뉴, 상태 줄·진행 막대, 백그라운드 작업 실행."""
 import queue
 import threading
-import webbrowser
-from tkinter import messagebox
-from types import SimpleNamespace
 
 import customtkinter as ctk
 from tkinterdnd2 import TkinterDnD
 
-from pdfh import __version__
 from pdfh.common import BG, ICON
 from pdfh.ui.about import show_about
 from pdfh.ui.compress_page import CompressPage
@@ -16,11 +12,6 @@ from pdfh.ui.convert_page import ConvertPage
 from pdfh.ui.image_page import ImagePage
 from pdfh.ui.mask_page import MaskPage
 from pdfh.ui.organize import OrganizePage
-
-try:
-    from pdfh import updater
-except ImportError:      # 스토어용 빌드에는 넣지 않습니다 (업데이트는 스토어가 맡습니다).
-    updater = None
 
 # (키, 버튼 이름, 화면 클래스) - 이 순서대로 왼쪽 메뉴에 표시됩니다.
 MENU = [
@@ -34,24 +25,8 @@ MENU = [
 _POLL_MS = 30
 
 
-def show_update_popup(info, current, parent):
-    """업데이트 안내 팝업. '예'를 누르면 다운로드 페이지를 엽니다."""
-    message = (
-        f"새 버전이 있습니다.\n\n"
-        f"현재 버전: {current}\n"
-        f"최신 버전: {info['version']}\n"
-    )
-    notes = str(info.get("notes", "")).replace("\\n", "\n").strip()
-    if notes:
-        message += f"\n[변경 내용]\n{notes}\n"
-    message += "\n지금 다운로드 페이지를 여시겠습니까?"
-
-    if messagebox.askyesno("업데이트 안내", message, parent=parent):
-        webbrowser.open(info["download_url"])
-
-
 class App(ctk.CTk, TkinterDnD.DnDWrapper):
-    def __init__(self, menu=None, check_update=True):
+    def __init__(self, menu=None):
         super().__init__()
         self.TkdndVersion = TkinterDnD._require(self)  # 드래그앤드롭 기능 켜기
         self.title("PDF 편집 도우미")
@@ -92,9 +67,6 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
         if menu:
             self.show(menu[0][0])
         self._poll_job = self.after(_POLL_MS, self._run_calls)
-        if check_update and updater:   # 창이 뜬 뒤 새 버전 확인 (뒤에서 조용히 진행)
-            updater.check_async(SimpleNamespace(after=lambda ms, call: self.post(call)), __version__,
-                                lambda info: show_update_popup(info, __version__, self))
 
     def show(self, key):
         for k, page in self.pages.items():

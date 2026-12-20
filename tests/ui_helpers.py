@@ -79,7 +79,7 @@ def drag(cv, start, end):
 @pytest.fixture(scope="session")
 def app():
     from pdfh.ui.app import App
-    window = App(check_update=False)      # 화면을 못 만들면 건너뛰지 않고 실패합니다.
+    window = App()      # 화면을 못 만들면 건너뛰지 않고 실패합니다.
     window.geometry(OFFSCREEN)
     pump(window, 0.3)
     yield window

@@ -1,5 +1,5 @@
 {
-  "version": "3.4.0",
+  "version": "3.4.1",
   "download_url": "https://github.com/2remind/pdf_helper/releases/latest",
-  "notes": "- 정보·라이선스 화면 추가\\n- 낱장 분리 때 목록의 원본 파일을 덮어쓰지 않음\\n- 모니터 배율을 바꿔도 미리보기가 바로 맞게 그려짐\\n- 변환이 모두 실패하면 저장하지 못했다고 안내"
+  "notes": "- 새 버전 확인 기능을 없앴습니다. 앞으로의 업데이트는 Microsoft Store에서 합니다"
 }

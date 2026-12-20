@@ -1,9 +1,7 @@
 import threading
 
-import pytest
-
 from pdfh.ui import widgets
-from pdfh.ui.app import App, show_update_popup
+from pdfh.ui.app import App
 from pdfh.ui.widgets import BasePage, FileList, ask_save_pdf
 from ui_helpers import OFFSCREEN, pump, wait_until
 
@@ -14,7 +12,7 @@ class Blank(BasePage):
 
 
 def test_menu_switch():
-    win = App(menu=[("a", "가", Blank), ("b", "나", Blank)], check_update=False)
+    win = App(menu=[("a", "가", Blank), ("b", "나", Blank)])
     win.geometry(OFFSCREEN)
     pump(win, 0.2)
     assert win.title() == "PDF 편집 도우미" and win.pages["a"].winfo_ismapped()
@@ -83,17 +81,6 @@ def test_drop_loads_first_pdf(app, make_pdf, messages, tmp_path):
     page.handle_drop(["없음.txt"])
     assert loaded == [p] and "PDF 파일을 끌어다" in messages.shown[-1][1]
     page.destroy()
-
-
-@pytest.mark.parametrize("answer", [True, False])
-def test_update_popup(monkeypatch, messages, answer):
-    from pdfh.ui import app as app_module
-    opened = []
-    monkeypatch.setattr(app_module.webbrowser, "open", opened.append)
-    messages.answer = answer
-    show_update_popup({"version": "9.0.0", "download_url": "u", "notes": "- 가\\n- 나"}, "3.3.0", None)
-    assert "현재 버전: 3.3.0\n최신 버전: 9.0.0\n\n[변경 내용]\n- 가\n- 나" in messages.asked[-1]
-    assert opened == (["u"] if answer else [])
 
 
 def test_about_window_shows_license_and_source(app):

@@ -101,7 +101,7 @@ def main():
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         files = [sample_pdf(Path(tmp) / "회의 자료.pdf", "회의 자료", 4),
                  sample_pdf(Path(tmp) / "사업 계획.pdf", "사업 계획", 3)]
-        app = App(check_update=False)
+        app = App()
         app.geometry("1240x760+40+40")
         pump(app, 0.8)
 

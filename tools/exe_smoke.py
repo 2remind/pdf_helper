@@ -23,7 +23,7 @@ if not getattr(sys, "frozen", False):
 import pymupdf
 from PIL import Image
 
-from pdfh import __version__, convert, updater
+from pdfh import __version__, convert
 from pdfh.ui.app import App
 
 LOG = []
@@ -128,7 +128,7 @@ def office_files(folder):
 def main():
     base = Path(tempfile.mkdtemp()) / "점검 자료 (1)"
     base.mkdir()
-    app = App(check_update=False)
+    app = App()
     app.geometry("1240x760-4000+50")
     pump(app, 0.5)
     print("창과 끌어다 놓기: 정상, 버전", __version__)
@@ -253,9 +253,6 @@ def main():
             img.load()
     print("이미지 변환: 정상")
 
-    info = updater.fetch_version_info()
-    print("새 버전 확인 (GitHub):", "정상, 게시된 버전 " + info["version"] if info else "실패")
-    assert info
     app.destroy()
     print("모두 정상")
 

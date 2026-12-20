@@ -40,7 +40,7 @@ PDF 작업을 내 컴퓨터에서 처리하는 프로그램입니다. 파일을 
 
 ■ 오픈소스
 이 프로그램은 GNU AGPL-3.0 으로 배포하는 자유 소프트웨어입니다. 이 버전의 소스코드:
-https://github.com/2remind/pdf_helper/releases/tag/v3.4.0
+https://github.com/2remind/pdf_helper/releases/tag/v3.4.1
 
 ## 4. 새로운 기능
 
@@ -50,7 +50,7 @@ https://github.com/2remind/pdf_helper/releases/tag/v3.4.0
 
 스토어의 표준 사용 조건 대신 AGPL 을 적용하기 위해 아래를 넣는다.
 
-> 이 프로그램은 GNU Affero General Public License v3.0 (AGPL-3.0)에 따라 사용 허가됩니다. 전문: https://www.gnu.org/licenses/agpl-3.0.html 소스코드: https://github.com/2remind/pdf_helper/releases/tag/v3.4.0
+> 이 프로그램은 GNU Affero General Public License v3.0 (AGPL-3.0)에 따라 사용 허가됩니다. 전문: https://www.gnu.org/licenses/agpl-3.0.html 소스코드: https://github.com/2remind/pdf_helper/releases/tag/v3.4.1
 
 저작권 표시: `© 2026 2remind`
 
@@ -60,7 +60,7 @@ https://github.com/2remind/pdf_helper/releases/tag/v3.4.0
 
 ## 7. 인증 참고사항
 
-> No account or server is needed. Drag any PDF files onto the window, rearrange or rotate the page previews, then press the Save button (저장) to write a new PDF. Converting Hangul/Office documents requires those applications to be installed; all other features work on their own. The Store package makes no network connections.
+> No account or server is needed. Drag any PDF files onto the window, rearrange or rotate the page previews, then press the Save button (저장) to write a new PDF. Converting Hangul/Office documents requires those applications to be installed; all other features work on their own. The app makes no network connections.
 
 ## 8. runFullTrust 기능 사유 (500자 이내)
 
@@ -73,6 +73,6 @@ https://github.com/2remind/pdf_helper/releases/tag/v3.4.0
 ## 10. 제출 전 확인
 
 - [x] 제품 이름 예약(2026-12-19, Store ID 9NCVDBMLP6H2), `msix/identity.json` 입력
-- [ ] 커밋·푸시한 코드에서 `build.bat store` → `python tools/make_msix.py`
+- [ ] 커밋·푸시한 코드에서 `build.bat` → `python tools/make_msix.py`
 - [ ] 점검용 MSIX 설치 점검(`--test`, 인증서 등록 전 사용자 확인)
-- [ ] GitHub v3.4.0 릴리즈 게시, 개인정보처리방침 URL이 열린다
+- [ ] GitHub v3.4.1 릴리즈 게시, 개인정보처리방침 URL이 열린다

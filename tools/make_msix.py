@@ -3,9 +3,9 @@
 사용법 (저장소 최상위에서):
   python tools/make_msix.py              # 제출용: msix/identity.json 값으로 만들고 서명하지 않는다(스토어가 서명).
   python tools/make_msix.py --test       # 로컬 설치 점검용: 임시 신원 + 자체 서명 인증서(dist/msix/ 안 .pfx/.cer)로 서명한다.
-  python tools/make_msix.py --exe <경로>  # 기본 dist\\store\\pdf_helper.exe 대신 다른 exe를 담는다.
+  python tools/make_msix.py --exe <경로>  # 기본 dist\\pdf_helper.exe 대신 다른 exe를 담는다.
 
-전제: 먼저 "build.bat store" 로 업데이트 확인을 뺀 exe를 빌드해 두었고, Windows SDK(MakeAppx, SignTool)와 Pillow(아이콘 크기 변환)가 있다.
+전제: 먼저 "build.bat" 로 exe를 빌드해 두었고, Windows SDK(MakeAppx, SignTool)와 Pillow(아이콘 크기 변환)가 있다.
 이 스크립트는 인증서를 PC의 인증서 저장소에 등록하지 않는다. --test 로 만든 MSIX를 설치하려면 사용자가 직접
 dist/msix/test_cert.cer 를 '신뢰할 수 있는 사람' 저장소에 등록해야 한다(끝에 안내를 출력한다).
 """
@@ -163,14 +163,15 @@ def make_test_cert(publisher: str) -> Path:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--test", action="store_true", help="로컬 설치 점검용(임시 신원 + 자체 서명)")
-    ap.add_argument("--exe", default=str(ROOT / "dist" / "store" / EXE_NAME), help="담을 exe 경로(기본 dist\\store\\pdf_helper.exe)")
+    ap.add_argument("--exe", default=str(ROOT / "dist" / EXE_NAME), help="담을 exe 경로(기본 dist\\pdf_helper.exe)")
     args = ap.parse_args()
 
     exe = Path(args.exe)
     if not exe.exists():
-        sys.exit(f"{exe} 가 없습니다. 먼저 build.bat store 를 실행하세요.")
+        sys.exit(f"{exe} 가 없습니다. 먼저 build.bat 를 실행하세요.")
     ident = load_identity(args.test)
-    version = json.loads((ROOT / "version.json").read_text(encoding="utf-8"))["version"]
+    source = (ROOT / "pdfh" / "__init__.py").read_text(encoding="utf-8")
+    version = re.search(r'__version__ = "([^"]+)"', source).group(1)
 
     OUT.mkdir(parents=True, exist_ok=True)
     stage = OUT / "stage"
