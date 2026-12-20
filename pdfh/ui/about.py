@@ -6,6 +6,7 @@ from pathlib import Path
 import customtkinter as ctk
 
 from pdfh import __version__
+from pdfh.common import ICON
 
 SOURCE_URL = f"https://github.com/2remind/pdf_helper/releases/tag/v{__version__}"
 NOTICE = (
@@ -33,6 +34,7 @@ def license_text():
 def show_about(parent):
     win = ctk.CTkToplevel(parent)
     win.title("정보·라이선스")
+    win.iconbitmap(ICON)
     win.geometry("680x520")
     ctk.CTkButton(win, text="소스코드 열기",
                   command=lambda: webbrowser.open(SOURCE_URL)).pack(side="bottom", pady=10)

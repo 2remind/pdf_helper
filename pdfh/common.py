@@ -2,12 +2,16 @@
 import hashlib
 import os
 import re
+import sys
 import unicodedata
 from typing import Protocol
 
 import pymupdf
 from PIL import Image
 
+# exe 로 묶으면 함께 넣은 파일은 sys._MEIPASS 에 풀립니다.
+RESOURCE_DIR = getattr(sys, "_MEIPASS", os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ICON = os.path.join(RESOURCE_DIR, "pdf_helper.ico")   # 창 제목 표시줄·작업 표시줄 아이콘
 FONT = "Malgun Gothic"
 BG = "#EEF1F6"
 # 합치기 화면에서 '어느 파일의 쪽인지' 구분하는 색깔 띠 (파일마다 하나씩 돌아가며 사용)

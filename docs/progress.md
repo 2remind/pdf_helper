@@ -104,7 +104,7 @@ python -m pytest -q
 한글·엑셀·워드를 모두 닫은 뒤, `tools/exe_smoke.py`를 `build.bat`과 같은 옵션의 콘솔 exe로 묶어 실행한다.
 
 ```powershell
-python -m PyInstaller --noconfirm --clean --onefile --console --name smoke --paths "$PWD" --distpath build\smoke-dist --workpath build\smoke-work --specpath build\smoke-spec --collect-data customtkinter --collect-all tkinterdnd2 --exclude-module pytest --exclude-module lxml --exclude-module numpy --exclude-module pandas --exclude-module openpyxl --exclude-module dateutil --exclude-module yaml --exclude-module psutil --exclude-module sqlite3 --exclude-module pydoc_data --exclude-module win32ui --exclude-module pywin --exclude-module win32uiole --exclude-module dde --exclude-module PIL._avif --exclude-module PIL.AvifImagePlugin --exclude-module PIL._webp --exclude-module PIL.WebPImagePlugin tools\exe_smoke.py
+python -m PyInstaller --noconfirm --clean --onefile --console --name smoke --paths "$PWD" --distpath build\smoke-dist --workpath build\smoke-work --specpath build\smoke-spec --add-data "$PWD\pdf_helper.ico;." --collect-data customtkinter --collect-all tkinterdnd2 --exclude-module pytest --exclude-module lxml --exclude-module numpy --exclude-module pandas --exclude-module openpyxl --exclude-module dateutil --exclude-module yaml --exclude-module psutil --exclude-module sqlite3 --exclude-module pydoc_data --exclude-module win32ui --exclude-module pywin --exclude-module win32uiole --exclude-module dde --exclude-module PIL._avif --exclude-module PIL.AvifImagePlugin --exclude-module PIL._webp --exclude-module PIL.WebPImagePlugin tools\exe_smoke.py
 ```
 
 ```powershell
