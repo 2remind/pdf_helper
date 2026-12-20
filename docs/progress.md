@@ -1,35 +1,15 @@
-# 진행 상황 (2026-12-19)
+# 진행 상황 (2026-12-20)
 
-## 지금 하는 일: Microsoft Store 첫 제출 (v3.4.0)
+## 지금 상태: Microsoft Store 첫 제출 (v3.4.1), 인증 심사 중
 
-사용자가 "ms 스토어에 제출해 주세요"라고 요청해 진행하다가, 중지 후 인계를 요청했다.
-**작업 내용은 `store-3.4.0` 브랜치에 있다.** main에는 이 문서만 올렸다.
-main에 먼저 올리면 `version.json`이 3.4.0이 되어, 릴리즈가 없는데 3.3.0 사용자에게 업데이트 안내가 뜬다.
+- 2026-12-20 제출. 인증을 통과하면 바로 게시되도록 설정했다(검색에 노출, 대한민국, 무료). Store ID `9NCVDBMLP6H2`.
+- [GitHub 릴리즈 v3.4.1](https://github.com/2remind/pdf_helper/releases/tag/v3.4.1) 게시 완료.
+- 새 버전 확인 기능과 스토어용 별도 빌드는 없앴다. 빌드는 `build.bat` 하나다.
+- 3.4.1 패키지의 설치 상태 점검은 하지 않았다(3.4.0 설치 점검은 통과).
 
-### 사용자가 정한 것
-- 버전 3.4.0, 같은 버전을 GitHub 릴리즈로도 게시 (AGPL). 푸시·게시 전에 따로 확인받지 않아도 된다고 선택함.
-- 마지막 '스토어에 제출'은 누르기 전에 승인을 받는다.
-- 이름: 처음 고른 `PDF 도우미`가 "사용 불가"여서 **`PDF 편집 도우미`**로 정함. 창 제목·왼쪽 메뉴·정보 창·README 제목도 바꿨다. 릴리즈 파일 이름은 `pdf_helper_v버전.exe` 그대로.
-
-### 한 것
-- 파트너센터(사용자의 Chrome)에서 `PDF 편집 도우미` 예약. Store ID `9NCVDBMLP6H2`, `msix/identity.json` 입력. 제출은 시작 전(초안). 2026-12-19부터 3개월 안에 제출하지 않으면 이름이 풀린다.
-  - `PDF 도우미` 첫 예약 요청은 화면이 멈춘 뒤 목록에 없었다. 접수 여부는 확인하지 못했다.
-- `build.bat store`: 업데이트 확인(`pdfh.updater`)을 뺀 `dist\store\pdf_helper.exe`. 빠진 것을 확인함.
-- `정보·라이선스` 창(`pdfh/ui/about.py`), `LICENSE`, `THIRD_PARTY_NOTICES.txt`(`tools/make_notices.py`), `docs/privacy.md`
-- `tools/make_msix.py`, `docs/store_listing.md`, 화면 사진(`tools/make_store_screenshots.py`, `images/store/`, `images/screenshot.png`)
-- 버전 문자열, `docs/change.md`, `version.json`, README, AGENTS.md 갱신
-- 점검: `python -m pytest -q` 141개 통과. 일반 빌드 옵션의 exe 점검(`tools/exe_smoke.py`) 모두 정상(한글·엑셀·워드 변환 포함).
-
-### 남은 것 (순서대로)
-1. **설치 상태 점검.** 점검 패키지를 `python tools/make_msix.py --test`로 만든다. 실행할 때마다 인증서가 새로 생기고 개인 키는 지워진다.
-   - 사용자에게 인증서(`CN=PdfHelperLocalTest`) 등록 승인을 다시 받는다. 이번 세션에서는 승인받았지만 등록 전에 중지했다(등록·설치한 것 없음).
-   - `tools/exe_smoke.py`로 만든 `smoke.exe`를 점검 패키지의 stage에 함께 담고(`make_msix.make_assets`를 감싸 복사), 설치 후 `Invoke-CommandInDesktopPackage`로 패키지 안에서 실행해 결과를 파일로 받는다. 설치 상태에서 `%TEMP%`의 변환 임시 파일을 한글·오피스가 읽는지가 핵심이다.
-   - 끝나면 앱과 인증서를 모두 제거한다. 한글·엑셀·워드는 닫고 실행한다.
-2. `tools/make_store_screenshots.py`는 창을 화면에 잠깐 띄운다(화면 밖에서는 글자가 깨져 찍힘). 다시 찍을 일이 있을 때만 참고.
-3. `store-3.4.0`을 main에 병합. GitHub 초안 릴리즈 v3.4.0에 `pdf_helper_v3.4.0.exe`(`build.bat`)를 올리고, 푸시한 다음 바로 게시.
-4. 그 커밋에서 `build.bat store` → `python tools/make_msix.py`로 제출용 MSIX를 만든다.
-5. 파트너센터에서 업로드하고 `docs/store_listing.md` 문구 입력(검색 공개, 라이선스 조건란에 AGPL). 승인받은 뒤 '스토어에 제출'.
-6. 게시되면 README의 다운로드 안내를 스토어 기준(`https://apps.microsoft.com/detail/9NCVDBMLP6H2`)으로 바꾼다. GitHub 릴리즈 주소는 유지.
+### 남은 것
+1. 파트너센터에서 인증 결과 확인. 반려되면 사유를 보고 고친다.
+2. 게시되면 README의 다운로드 안내를 스토어 기준(`https://apps.microsoft.com/detail/9NCVDBMLP6H2`)으로 바꾸고, `version.json`의 `download_url`도 그 주소로 바꾼다.
 
 ## 이전 세션에서 한 일 (2026-12-05, v3.3.0)
 
@@ -88,15 +68,13 @@ main에 먼저 올리면 `version.json`이 3.4.0이 되어, 릴리즈가 없는�
 ```powershell
 git -C C:\Dev pull
 cd C:\Dev\pdf_helper
-git fetch
-git switch store-3.4.0
 git pull
 python -m pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-- 마지막 줄은 한글·엑셀이 설치된 PC에서 `141 passed`가 나와야 한다(없으면 해당 테스트는 건너뜀).
-- exe 빌드: `build.bat`(GitHub용), `build.bat store`(스토어용). `dist/`는 커밋하지 않으므로 다시 빌드한다.
+- 마지막 줄은 한글·엑셀이 설치된 PC에서 `136 passed`가 나와야 한다(없으면 해당 테스트는 건너뜀).
+- exe 빌드는 `build.bat`. `dist/`는 커밋하지 않으므로 다시 빌드한다.
 - 300쪽 성능 재기: `python tools/bench_organize.py`
 
 ### 묶은 exe 안에서 전체 기능 점검하기
