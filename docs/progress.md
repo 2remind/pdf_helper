@@ -1,6 +1,6 @@
 # 진행 상황 (2026-12-20)
 
-## 지금 상태: Microsoft Store 첫 제출 (v3.4.1), 인증 심사 중
+## 지금 상태: Microsoft Store 게시됨 (v3.4.1, 2026-12-21 승인 확인)
 
 - 2026-12-20 제출. 인증을 통과하면 바로 게시되도록 설정했다(검색에 노출, 대한민국, 무료). Store ID `9NCVDBMLP6H2`.
 - [GitHub 릴리즈 v3.4.1](https://github.com/2remind/pdf_helper/releases/tag/v3.4.1) 게시 완료.
@@ -8,8 +8,7 @@
 - 3.4.1 패키지의 설치 상태 점검은 하지 않았다(3.4.0 설치 점검은 통과).
 
 ### 남은 것
-1. 파트너센터에서 인증 결과 확인. 반려되면 사유를 보고 고친다.
-2. 게시되면 README의 다운로드 안내를 스토어 기준(`https://apps.microsoft.com/detail/9NCVDBMLP6H2`)으로 바꾸고, `version.json`의 `download_url`도 그 주소로 바꾼다.
+없음. 승인 뒤 README의 다운로드 안내와 `version.json`의 `download_url`을 스토어 주소(`https://apps.microsoft.com/detail/9NCVDBMLP6H2`)로 바꿨다.
 
 ## 이전 세션에서 한 일 (2026-12-05, v3.3.0)
 
