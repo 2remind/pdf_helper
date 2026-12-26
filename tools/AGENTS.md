@@ -9,6 +9,7 @@
 ## Key Files
 | File | 설명 |
 |---|---|
+| `make_icon.py` | 아이콘 `pdf_helper.ico` 생성. 원본 그림은 `icon_large.svg`·`icon_small.svg`(Pillow, PyMuPDF 필요) |
 | `bench_organize.py` | 300쪽 PDF에서 가장 긴 화면 멈춤과 불러오기 시간 측정 |
 | `make_msix.py` | Microsoft Store용 MSIX 만들기 |
 | `make_notices.py` | 오픈소스 라이선스 고지 생성 |
