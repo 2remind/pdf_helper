@@ -13,7 +13,6 @@ PDF 합치기·분리·회전·변환·비식별화·용량 줄이기를 하는 
 | `msix/`, `tools/make_msix.py` | Microsoft Store용 MSIX 만들기 (`build.bat` 다음에 실행) |
 | `LICENSE`, `THIRD_PARTY_NOTICES.txt` | exe·MSIX에 함께 넣는 라이선스 (`tools/make_notices.py`로 생성) |
 | `docs/store_listing.md` | 스토어 제출 문구 |
-| `version.json` | 3.4.0 이하의 업데이트 안내가 읽는 파일. 프로그램은 더 읽지 않음 |
 | `pyproject.toml` | pytest 설정(`--capture=sys`) |
 | `requirements.txt / requirements-dev.txt` | 실행 / 개발 의존성 |
 
@@ -23,7 +22,7 @@ PDF 합치기·분리·회전·변환·비식별화·용량 줄이기를 하는 
 | `pdfh/` | 프로그램 코드 (`pdfh/AGENTS.md`) |
 | `tests/` | pytest 시험 (`tests/AGENTS.md`) |
 | `tools/` | 성능 측정과 exe 점검 도구 (`tools/AGENTS.md`) |
-| `docs/` | `change.md` 버전 이력, `progress.md` 진행 상황·점검 방법, `superpowers/` 설계·계획 |
+| `docs/` | `change.md` 버전 이력, `progress.md` 진행 상황·점검 방법, `specs/`·`plans/` 설계·계획 |
 | `images/` | README 화면 사진 |
 
 ## For AI Agents
@@ -52,5 +51,4 @@ PDF 합치기·분리·회전·변환·비식별화·용량 줄이기를 하는 
 - 버전을 올려 푸시하기 전에 `README.md`, `docs/change.md`, `images/screenshot.png`를 살펴보고 필요한 것은 함께 커밋합니다.
 - GitHub 릴리즈는 초안 릴리즈에 새 파일을 먼저 올리고, 소스를 푸시한 다음 바로 게시합니다.
 - 빌드는 `build.bat` 하나입니다. 같은 exe를 스토어(MSIX)와 GitHub 릴리즈에 씁니다. 업데이트는 스토어로만 하며 새 버전 확인 기능은 넣지 않습니다.
-- `version.json`은 3.4.0 이하 사용자에게 안내하는 용도로만 남깁니다. `download_url`은 스토어 주소로 둡니다.
 - 릴리즈 파일 이름은 `pdf_helper_v버전.exe`입니다.

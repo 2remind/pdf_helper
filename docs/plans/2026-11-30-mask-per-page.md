@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python, CustomTkinter, tkinter Canvas, PyMuPDF, Pillow, pytest (새 실행 라이브러리 없음)
 
-**Spec:** `docs/superpowers/specs/2026-11-30-mask-per-page-design.md`
+**Spec:** `docs/specs/2026-11-30-mask-per-page-design.md`
 
 ## Global Constraints
 

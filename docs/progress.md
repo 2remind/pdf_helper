@@ -8,11 +8,11 @@
 - 3.4.1 패키지의 설치 상태 점검은 하지 않았다(3.4.0 설치 점검은 통과).
 
 ### 남은 것
-없음. 승인 뒤 README의 다운로드 안내와 `version.json`의 `download_url`을 스토어 주소(`https://apps.microsoft.com/detail/9NCVDBMLP6H2`)로 바꿨다.
+없음. 승인 뒤 README의 다운로드 안내를 스토어 주소(`https://apps.microsoft.com/detail/9NCVDBMLP6H2`)로 바꿨다. `version.json`은 2026-12-26에 없앴다.
 
 ## 이전 세션에서 한 일 (2026-12-05, v3.3.0)
 
-구현 계획(`docs/superpowers/plans/2026-12-05-rewrite.md`)의 Task 1~12를 `rewrite` 브랜치에서 모두 구현하고 v3.3.0으로 올렸다. 이어서 **main에 병합하고 [v3.3.0을 릴리즈](https://github.com/2remind/pdf_helper/releases/tag/v3.3.0)했다**(2026-12-05). 게시된 exe를 내려받아 로컬 빌드와 같은 파일임을 확인했다.
+구현 계획(`docs/plans/2026-12-05-rewrite.md`)의 Task 1~12를 `rewrite` 브랜치에서 모두 구현하고 v3.3.0으로 올렸다. 이어서 **main에 병합하고 [v3.3.0을 릴리즈](https://github.com/2remind/pdf_helper/releases/tag/v3.3.0)했다**(2026-12-05). 게시된 exe를 내려받아 로컬 빌드와 같은 파일임을 확인했다.
 
 - 기존 단일 파일을 `pdfh/`(화면 없는 처리)와 `pdfh/ui/`(화면)로 나눴다. 진입점은 `pdf_helper.py`.
 - 자동 테스트 56개 → 137개. 모두 통과.
