@@ -23,7 +23,7 @@ PDF 합치기·분리·회전·변환·비식별화·용량 줄이기를 하는 
 | `pdfh/` | 프로그램 코드 (`pdfh/AGENTS.md`) |
 | `tests/` | pytest 시험 (`tests/AGENTS.md`) |
 | `tools/` | 성능 측정과 exe 점검 도구 (`tools/AGENTS.md`) |
-| `docs/` | `change.md` 버전 이력, `progress.md` 진행 상황·점검 방법, `specs/`·`plans/` 설계·계획 |
+| `docs/` | `change.md` 버전 이력, `progress.md` 진행 상황·점검 방법, `specs/` 설계서 |
 | `images/` | README 화면 사진 |
 
 ## For AI Agents
