@@ -39,7 +39,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
         self.jobs = 0                       # 실행 중인 백그라운드 작업 수
 
         self.appearance = settings.load_appearance(settings.settings_file())
-        ctk.set_appearance_mode(self.appearance)
+        theme.set_mode(self.appearance)
 
         # 상태 줄은 창 전체 폭. 먼저 배치해 두어야 창이 작아져도 가려지지 않습니다.
         bar = ctk.CTkFrame(self, height=36)

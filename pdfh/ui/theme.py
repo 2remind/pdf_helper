@@ -47,6 +47,10 @@ def paint(widget: tk.Misc, **colors) -> None:
 
     def update(_mode=None):
         widget.configure(**{key: pick(value) for key, value in colors.items()})
+        if "bg" in colors:
+            for child in widget.winfo_children():
+                if isinstance(child, ctk.CTkBaseClass):
+                    child.configure(bg_color="transparent")
 
     def forget(event):
         if event.widget is widget:
@@ -57,15 +61,29 @@ def paint(widget: tk.Misc, **colors) -> None:
     update()
 
 
-def dark_titlebar(window: tk.Misc) -> None:
-    """tk.Toplevel의 제목줄도 어두운 화면에 맞춘다(CTk 창은 스스로 한다)."""
+def dark_titlebar(window: tk.Misc, mode: str | None = None) -> None:
+    """제목줄을 화면 밝기에 맞춘다. 창을 숨기지 않는다."""
+    dark = ctk.AppearanceModeTracker.get_mode() if mode is None else int(mode.lower() == "dark")
     try:
         window.update_idletasks()
         hwnd = ctypes.windll.user32.GetParent(window.winfo_id())
-        value = ctypes.c_int(ctk.AppearanceModeTracker.get_mode())
+        value = ctypes.c_int(dark)
         ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, 20, ctypes.byref(value), ctypes.sizeof(value))
-    except (AttributeError, OSError):
+    except (AttributeError, OSError, tk.TclError):
         pass
+
+
+# customtkinter는 제목줄 색을 바꾸려고 창을 숨겼다 다시 띄운다. 그때 딸린 창(transient)이 숨은 채 남아
+# 검토 창이 사라지고 프로그램이 잠길 수 있으므로, 숨기지 않는 것으로 바꾼다.
+ctk.CTk._windows_set_titlebar_color = dark_titlebar
+ctk.CTkToplevel._windows_set_titlebar_color = dark_titlebar
+
+
+def set_mode(mode: str) -> None:
+    """화면 밝기를 바꾼다. "system"도 다음 점검을 기다리지 않고 바로 반영한다."""
+    ctk.set_appearance_mode(mode)
+    if mode == "system":
+        ctk.AppearanceModeTracker.init_appearance_mode()
 
 
 def apply() -> None:
@@ -191,12 +209,24 @@ def option_menu(master, **kwargs) -> tuple[tk.Frame, ctk.CTkOptionMenu]:
 def clip(text: str, measure, width: int, lines: int = 2) -> str:
     """text를 width 안의 lines줄로 만든다. 넘치면 가운데를 "…"로 줄인다. 줄바꿈은 직접 넣는다."""
 
+    def longest(fits, high: int) -> int:
+        """fits(n)이 참인 가장 큰 n(1..high). 없으면 1."""
+        low = 1
+        while low < high:
+            middle = (low + high + 1) // 2
+            if fits(middle):
+                low = middle
+            else:
+                high = middle - 1
+        return low
+
     def wrap(value: str) -> list[str]:
         result = []
-        while value:
-            end = len(value)
-            while end > 1 and measure(value[:end]) > width:
-                end -= 1
+        while value and len(result) <= lines:      # 넘친 것만 알면 되므로 한 줄 더까지만
+            limit = 1
+            while limit < len(value) and measure(value[:limit]) <= width:
+                limit *= 2
+            end = longest(lambda n: measure(value[:n]) <= width, min(limit, len(value)))
             if end < len(value):
                 space = value.rfind(" ", 0, end + 1)
                 if space > end // 2:        # 가까운 띄어쓰기에서 끊는다
@@ -205,12 +235,14 @@ def clip(text: str, measure, width: int, lines: int = 2) -> str:
             value = value[end:].lstrip()
         return result
 
-    wrapped = wrap(text)
-    keep = len(text)
-    while len(wrapped) > lines and keep > 2:
-        keep -= 1
+    def shortened(keep: int) -> str:
         head = (keep + 1) // 2
-        wrapped = wrap(text[:head] + "…" + text[len(text) - (keep - head):])
+        return text[:head] + "…" + text[len(text) - (keep - head):]
+
+    wrapped = wrap(text)
+    if len(wrapped) > lines:
+        keep = longest(lambda n: len(wrap(shortened(n))) <= lines, len(text) - 1)
+        wrapped = wrap(shortened(keep))
     return "\n".join(wrapped)
 
 
@@ -236,7 +268,7 @@ class ModeButton(tk.Canvas):
 
     def invoke(self) -> None:
         self.mode = MODES[(MODES.index(self.mode) + 1) % len(MODES)]
-        ctk.set_appearance_mode(self.mode)
+        set_mode(self.mode)
         self.redraw()
         if self._tip is not None:
             self._set_hover(True)
