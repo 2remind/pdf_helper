@@ -109,17 +109,14 @@ def office_files(folder):
         except Exception:
             pass
         for n in range(1, 4):
-            action = hwp.HAction
-            pset = hwp.HParameterSet.HInsertText
-            action.GetDefault("InsertText", pset.HSet)
-            pset.Text = f"한글 시험 {n}"
-            action.Execute("InsertText", pset.HSet)
+            # HParameterSet 은 한글 형식 정보가 등록되지 않은 PC에서 쓸 수 없어 글을 바로 넣습니다.
+            assert hwp.SetTextFile(f"한글 시험 {n}", "TEXT", "")
             path = str(folder / f"문서 {n}.hwp")
             hwp.SaveAs(path, "HWP", "")
             hwp.Clear(1)
             files.append(path)
         hwp.Quit()
-        hwp = action = pset = None
+        hwp = None
     finally:
         pythoncom.CoUninitialize()
     return files
