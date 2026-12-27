@@ -16,7 +16,7 @@ def load_appearance(path):
     """저장한 화면 밝기. 파일이 없거나 읽지 못하면 "system"."""
     try:
         value = json.loads(Path(path).read_text(encoding="utf-8"))["appearance"]
-    except (OSError, ValueError, KeyError, TypeError):
+    except (OSError, ValueError, KeyError, TypeError, RecursionError):   # RecursionError: 지나치게 겹친 JSON
         return "system"
     return value if value in APPEARANCES else "system"
 

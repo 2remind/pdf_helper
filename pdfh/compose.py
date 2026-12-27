@@ -34,6 +34,26 @@ def stamp_page_numbers(doc, numbers=None, total=None):
                          rotate=page.rotation, color=(0.2, 0.2, 0.2), overlay=True)
 
 
+def _open_source(path):
+    """쪽을 옮겨 올 PDF를 엽니다. 목차(Catalog)가 깨진 PDF는 여기서 거절합니다.
+    그대로 insert_pdf 에 넣으면 PyMuPDF 가 끝나지 않아 프로그램이 멈출 수 있습니다."""
+    doc = open_pdf(path)
+    # 손상은 객체를 읽을 때에야 드러나 문서를 고쳐 읽게 됩니다. 옮기기 전에 모두 한 번 읽어 둡니다.
+    for xref in range(1, doc.xref_length()):
+        try:
+            doc.xref_object(xref)
+        except Exception:
+            pass      # 객체 하나가 깨진 것만으로는 거절하지 않습니다.
+    try:
+        usable = doc.xref_get_key(doc.pdf_catalog(), "Pages")[0] == "xref"
+    except Exception:
+        usable = False
+    if not usable:
+        doc.close()
+        raise ValueError(f"손상된 PDF라서 처리할 수 없습니다: {os.path.basename(path)}")
+    return doc
+
+
 def _rotate(page, delta):
     page.set_rotation((page.rotation + delta) % 360)
 
@@ -53,7 +73,7 @@ def build_pdf(refs, out, numbering, rep):
             done = 0
             for path, first, last, rot in runs:
                 if path not in docs:
-                    docs[path] = open_pdf(path)
+                    docs[path] = _open_source(path)
                 start = dst.page_count
                 dst.insert_pdf(docs[path], from_page=first, to_page=last)
                 if rot:
@@ -85,7 +105,7 @@ def split_pages(refs, orders, folder, numbering, total, rep, keep=()):
         for k, (ref, order) in enumerate(zip(refs, orders)):
             rep.step(k, len(refs), "분리 저장 중")
             if ref.path not in docs:
-                docs[ref.path] = open_pdf(ref.path)
+                docs[ref.path] = _open_source(ref.path)
             # 원래 쪽 번호를 파일명에 사용 (예: 문서_005.pdf). 이름이 겹치면 _2, _3 을 붙임
             base = f"{os.path.splitext(os.path.basename(ref.path))[0]}_{ref.no + 1:03d}"
             name, c = base, 2
@@ -112,7 +132,7 @@ def merge_files(pdf_paths, out, numbering):
     """PDF 파일들을 통째로 이어 붙입니다. 쪽이 하나도 없으면 저장하지 않고 0을 돌려줍니다."""
     with pymupdf.open() as merged:
         for path in pdf_paths:
-            with open_pdf(path) as doc:
+            with _open_source(path) as doc:
                 merged.insert_pdf(doc)
         count = merged.page_count
         if count:

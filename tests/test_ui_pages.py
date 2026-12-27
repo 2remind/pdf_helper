@@ -1,4 +1,5 @@
 import pymupdf
+import pytest
 from PIL import Image
 
 from pdfh.ui import image_page, widgets
@@ -73,6 +74,19 @@ def test_image_page_exports(app, make_pdf, tmp_path, monkeypatch, messages):
     done(app, messages)
     assert messages.shown[-1] == ("showinfo", "2장의 이미지를 저장했습니다.")
     assert (tmp_path / "이미지_002.jpg").exists()
+
+
+@pytest.mark.parametrize("dpi", ["0", "-10"])
+def test_image_page_rejects_dpi_below_one(app, make_pdf, tmp_path, monkeypatch, messages, dpi):
+    page = app.pages["image"]
+    page.load(str(make_pdf("이미지.pdf", 1)))
+    monkeypatch.setattr(image_page.filedialog, "askdirectory", lambda **kw: str(tmp_path))
+    page.dpi.set(dpi)
+    page.convert()
+    page.dpi.set("150")
+    wait_until(app, lambda: not app.jobs)
+    assert messages.shown == [("showwarning", "DPI는 1 이상의 숫자로 입력해 주세요.")]
+    assert not list(tmp_path.glob("*.jpg"))
 
 
 def test_convert_page_reports_when_nothing_converted(app, tmp_path, monkeypatch, messages):

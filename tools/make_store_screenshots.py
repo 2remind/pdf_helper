@@ -2,9 +2,11 @@
 
     python tools/make_store_screenshots.py
 
+화면 밝기는 PC 설정과 상관없이 '밝게'로 찍는다. 설정 파일은 임시 폴더를 쓴다.
 창을 화면에 잠깐 띄워 PrintWindow 로 찍으므로 마우스·키보드를 쓰지 않는다. 화면의 문서는 지어낸 것이다.
 """
 import ctypes
+import os
 import sys
 import tempfile
 import time
@@ -12,11 +14,12 @@ from ctypes import wintypes
 from pathlib import Path
 
 import pymupdf
-from PIL import Image
+from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+from pdfh import settings  # noqa: E402
 from pdfh.ui.app import App  # noqa: E402
 
 user32, gdi32 = ctypes.windll.user32, ctypes.windll.gdi32
@@ -61,8 +64,11 @@ def capture(app):
     user32.ReleaseDC(hwnd, window_dc)
     image = Image.frombuffer("RGB", (w, h), buf, "raw", "BGRX", 0, 1).copy()
     # 창 바깥의 보이지 않는 테두리를 잘라 낸다.
-    return image.crop((rect.left - outer.left, rect.top - outer.top,
-                       rect.right - outer.left, rect.bottom - outer.top))
+    image = image.crop((rect.left - outer.left, rect.top - outer.top,
+                        rect.right - outer.left, rect.bottom - outer.top))
+    # 창 가장자리 1px 은 검게 찍히므로 선 색으로 칠한다.
+    ImageDraw.Draw(image).rectangle((0, 0, image.width - 1, image.height - 1), outline=(180, 185, 191))
+    return image
 
 
 def pump(app, seconds):
@@ -101,6 +107,8 @@ def main():
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         files = [sample_pdf(Path(tmp) / "회의 자료.pdf", "회의 자료", 4),
                  sample_pdf(Path(tmp) / "사업 계획.pdf", "사업 계획", 3)]
+        os.environ["APPDATA"] = tmp      # 사용자의 설정을 읽거나 쓰지 않는다.
+        settings.save_appearance(settings.settings_file(), "light")
         app = App()
         app.geometry("1240x760+40+40")
         pump(app, 0.8)

@@ -53,6 +53,8 @@ class ImagePage(BasePage):
             dpi = int(self.dpi.get())
         except ValueError:
             return messagebox.showwarning("안내", "DPI는 숫자로 입력해 주세요.")
+        if dpi < 1:
+            return messagebox.showwarning("안내", "DPI는 1 이상의 숫자로 입력해 주세요.")
         folder = filedialog.askdirectory(title="저장할 폴더 선택")
         if not folder:
             return

@@ -1,6 +1,10 @@
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pymupdf
+import pytest
 
 from pdfh.common import NullReporter, RecordingReporter
 from pdfh.compose import PageRef, build_pdf, merge_files, split_pages
@@ -65,3 +69,22 @@ def test_split_does_not_overwrite_listed_originals(make_pdf, tmp_path):
                         keep=[str(a), str(other)])
     assert [Path(f).name for f in files] == ["문서_002_2.pdf"]
     assert other.read_bytes() == before
+
+
+@pytest.mark.parametrize("call", [
+    "compose.build_pdf([compose.PageRef(src, 0)], out + '.pdf', False, NullReporter())",
+    "compose.split_pages([compose.PageRef(src, 0)], [1], out, False, 1, NullReporter())",
+    "compose.merge_files([src], out + '.pdf', False)",
+])
+def test_broken_catalog_is_refused_instead_of_hanging(tmp_path, call):
+    """목차(Catalog)가 깨진 PDF(임의로 손상시킨 가짜 자료)는 PyMuPDF가 쪽을 옮기다 끝나지 않을 수 있습니다.
+    멈춰도 시험이 끝나도록 다른 프로세스에서 확인합니다."""
+    root = Path(__file__).resolve().parents[1]
+    code = ("import sys; sys.path.insert(0, sys.argv[1])\n"
+            "from pdfh import compose; from pdfh.common import NullReporter\n"
+            "src, out = sys.argv[2], sys.argv[3]\n"
+            f"try:\n    {call}\nexcept ValueError as e:\n    print('refused' if '손상된 PDF' in str(e) else e)\n")
+    run = subprocess.run([sys.executable, "-c", code, str(root), str(root / "tests" / "data" / "broken_catalog.pdf"),
+                          str(tmp_path / "out")], capture_output=True, text=True, timeout=30,
+                         env={**os.environ, "PYTHONUTF8": "1"}, encoding="utf-8")
+    assert run.stdout.strip().endswith("refused"), run.stdout + run.stderr

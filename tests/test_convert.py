@@ -227,16 +227,14 @@ def test_real_hwp(tmp_path):
                 hwp.RegisterModule("FilePathCheckDLL", "FilePathCheckerModule")
             except Exception:
                 pass
-            action = hwp.HAction
-            text = hwp.HParameterSet.HInsertText
-            action.GetDefault("InsertText", text.HSet)
-            text.Text = "시험"
-            action.Execute("InsertText", text.HSet)
+            # 매개변수 묶음(HParameterSet)은 한글의 형식 정보가 등록되지 않은 PC에서 쓸 수 없어,
+            # 글은 한글 개체의 함수로 바로 넣습니다.
+            assert hwp.SetTextFile("시험", "TEXT", "")
             hwp.SaveAs(src, "HWP", "")
             hwp.Clear(1)
         finally:
             hwp.Quit()
-            hwp = action = text = None
+            hwp = None
     finally:
         pythoncom.CoUninitialize()
     assert os.path.exists(src)

@@ -20,7 +20,7 @@ def test_appearance_setting_survives_bad_files(tmp_path):
     assert settings.load_appearance(path) == "system"
     settings.save_appearance(path, "dark")
     assert settings.load_appearance(path) == "dark"
-    for bad in ("", "[]", "{", '{"appearance": "pink"}', '"dark"'):
+    for bad in ("", "[]", "{", '{"appearance": "pink"}', '"dark"', "[" * 200000):
         path.write_text(bad, encoding="utf-8")
         assert settings.load_appearance(path) == "system"
 

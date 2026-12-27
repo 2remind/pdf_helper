@@ -106,7 +106,8 @@ def apply() -> None:
                                border_color=CHECK_BORDER, hover_color=ACCENT_HOVER, text_color=TEXT,
                                text_color_disabled=DISABLED),
         "CTkProgressBar": dict(corner_radius=0, fg_color=TRACK, progress_color=ACCENT, border_color=LINE),
-        "CTkSlider": dict(corner_radius=0, button_corner_radius=0, fg_color=TRACK, progress_color=ACCENT,
+        "CTkSlider": dict(corner_radius=0, button_corner_radius=1, button_length=8,   # 반지름 0은 모래시계 모양으로 그려진다
+                          fg_color=TRACK, progress_color=ACCENT,
                           button_color=ACCENT, button_hover_color=ACCENT_HOVER),
         "CTkOptionMenu": dict(corner_radius=0, fg_color=BG, button_color=BG, button_hover_color=HOVER,
                               text_color=TEXT, text_color_disabled=DISABLED),
