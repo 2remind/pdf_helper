@@ -2,12 +2,12 @@
 
 사용법 (저장소 최상위에서):
   python tools/make_msix.py              # 제출용: msix/identity.json 값으로 만들고 서명하지 않는다(스토어가 서명).
-  python tools/make_msix.py --test       # 로컬 설치 점검용: 임시 신원 + 자체 서명 인증서(dist/msix/ 안 .pfx/.cer)로 서명한다.
+  python tools/make_msix.py --test       # 로컬 설치 점검용: 임시 신원 + 자체 서명 인증서(build/msix/ 안 .pfx/.cer)로 서명한다.
   python tools/make_msix.py --exe <경로>  # 기본 dist\\pdf_helper.exe 대신 다른 exe를 담는다.
 
 전제: 먼저 "build.bat" 로 exe를 빌드해 두었고, Windows SDK(MakeAppx, SignTool)와 Pillow(아이콘 크기 변환)가 있다.
 이 스크립트는 인증서를 PC의 인증서 저장소에 등록하지 않는다. --test 로 만든 MSIX를 설치하려면 사용자가 직접
-dist/msix/test_cert.cer 를 '신뢰할 수 있는 사람' 저장소에 등록해야 한다(끝에 안내를 출력한다).
+build/msix/test_cert.cer 를 '신뢰할 수 있는 사람' 저장소에 등록해야 한다(끝에 안내를 출력한다).
 """
 
 from __future__ import annotations
@@ -22,7 +22,8 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "dist" / "msix"
+OUT = ROOT / "dist" / "msix"  # 제출용 .msix만 둔다
+WORK = ROOT / "build" / "msix"  # 작업 폴더와 점검용 산출물
 ICON = ROOT / "pdf_helper.ico"
 EXE_NAME = "pdf_helper.exe"
 BG = "#1F2A44"
@@ -143,8 +144,8 @@ def load_identity(test: bool) -> dict:
 
 
 def make_test_cert(publisher: str) -> Path:
-    """로컬 점검용 자체 서명 인증서(pfx, cer)를 dist/msix/ 에 만든다. PC의 인증서 저장소에는 남기지 않는다."""
-    pfx = OUT / "test_cert.pfx"
+    """로컬 점검용 자체 서명 인증서(pfx, cer)를 build/msix/ 에 만든다. PC의 인증서 저장소에는 남기지 않는다."""
+    pfx = WORK / "test_cert.pfx"
     pfx.unlink(missing_ok=True)  # 서명 뒤 지우므로 보통 없다. 있으면 이전 것을 재사용하지 않고 새로 만든다.
     # New-SelfSignedCertificate 는 CurrentUser\My 에 임시로 만들므로, 내보낸 뒤 바로 지운다.
     ps = (
@@ -153,7 +154,7 @@ def make_test_cert(publisher: str) -> Path:
         "-TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3','2.5.29.19={text}'); "
         "try { $pw = ConvertTo-SecureString -String 'test' -Force -AsPlainText; "
         f"Export-PfxCertificate -Cert $c -FilePath '{pfx}' -Password $pw | Out-Null; "
-        f"Export-Certificate -Cert $c -FilePath '{OUT / 'test_cert.cer'}' | Out-Null }} "
+        f"Export-Certificate -Cert $c -FilePath '{WORK / 'test_cert.cer'}' | Out-Null }} "
         "finally { Remove-Item -LiteralPath (\"Cert:\\CurrentUser\\My\\\" + $c.Thumbprint) -DeleteKey -Force }"
     )
     subprocess.run(["powershell", "-NoProfile", "-Command", ps], check=True)
@@ -174,7 +175,7 @@ def main() -> None:
     version = re.search(r'__version__ = "([^"]+)"', source).group(1)
 
     OUT.mkdir(parents=True, exist_ok=True)
-    stage = OUT / "stage"
+    stage = WORK / "stage"
     shutil.rmtree(stage, ignore_errors=True)
     stage.mkdir(parents=True)
     shutil.copy2(exe, stage / EXE_NAME)
@@ -183,7 +184,9 @@ def main() -> None:
     make_assets(stage / "Assets")
     (stage / "AppxManifest.xml").write_text(build_manifest(ident, version), encoding="utf-8")
 
-    msix = OUT / (f"PdfHelper-{version}" + ("-test" if args.test else "") + ".msix")
+    out = WORK if args.test else OUT
+    out.mkdir(parents=True, exist_ok=True)
+    msix = out / (f"PdfHelper-{version}" + ("-test" if args.test else "") + ".msix")
     msix.unlink(missing_ok=True)
     subprocess.run([str(find_sdk_tool("makeappx")), "pack", "/d", str(stage), "/p", str(msix), "/o"], check=True)
 
@@ -193,7 +196,7 @@ def main() -> None:
             subprocess.run([str(find_sdk_tool("signtool")), "sign", "/fd", "SHA256", "/f", str(pfx), "/p", "test", str(msix)], check=True)
         finally:
             pfx.unlink(missing_ok=True)  # 개인 키가 든 파일은 서명이 끝나면 남기지 않는다(점검용이라 비밀번호는 고정값)
-        cer = OUT / "test_cert.cer"
+        cer = WORK / "test_cert.cer"
         print("\n점검 설치 안내(이 스크립트는 인증서를 등록하지 않았습니다):")
         print(f"  등록: 관리자 PowerShell에서  Import-Certificate -FilePath '{cer}' -CertStoreLocation Cert:\\LocalMachine\\TrustedPeople")
         print(f"  설치: Add-AppxPackage '{msix}'")
