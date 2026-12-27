@@ -5,7 +5,7 @@
 import os
 import time
 import tkinter as tk
-from tkinter import filedialog, messagebox
+from tkinter import filedialog, font as tkfont, messagebox
 
 import customtkinter as ctk
 from PIL import Image, ImageTk
@@ -14,6 +14,7 @@ from pdfh import compose
 from pdfh.common import FILE_COLORS, FONT
 from pdfh.pagelist import PageList
 from pdfh.thumbs import THUMB_BOX, FileError, FileInfo, ThumbWorker, fit_size, rotate_image
+from pdfh.ui import theme
 from pdfh.ui.widgets import BasePage, FileList, ask_save_pdf
 
 POLL_MS = 30
@@ -38,25 +39,21 @@ class Cell:
         self.photo = None
         self.photo_key = None     # (크기, 회전, 선명한지)
         self.asked = None         # 선명한 그림을 부탁한 (크기, 회전)
+        self.check_right = 0      # 누르면 체크되는 오른쪽 끝(번호 글자까지) — x 기준
 
     def contains(self, x, y):
         return abs(x - self.x) <= self.width / 2 and self.y <= y <= self.y + self.height
 
 
-def _round_rect(cv, x0, y0, x1, y1, r, **options):
-    points = [x0 + r, y0, x1 - r, y0, x1, y0, x1, y0 + r, x1, y1 - r, x1, y1, x1 - r, y1,
-              x0 + r, y1, x0, y1, x0, y1 - r, x0, y0 + r, x0, y0]
-    return cv.create_polygon(points, smooth=True, **options)
-
-
 class OrganizePage(BasePage):
     DEFAULT_W = 150                                  # 100%일 때 그림 가로 크기 (처음 창 크기에서 한 줄에 3장)
     MIN_PCT, MAX_PCT, DEFAULT_PCT = 50, 200, 100    # 미리보기 비율(%) 조절 범위
-    C_NORMAL, C_DRAG, C_TARGET = "#F6F7FA", "#BBD7F2", "#FFE7A3"
-    C_BLANK = "#E5E8EE"                              # 그림을 만들기 전 빈자리 색
+    C_DRAG = ("#bbd7f2", "#2c4b6e")                  # 끌려가는 칸
+    C_TARGET = ("#ffe7a3", "#6b5a1e")                # 놓을 칸
+    C_BLANK = ("#e5e8ee", "#34383d")                 # 그림을 만들기 전 빈자리 색
 
     def __init__(self, master, app):
-        super().__init__(master, app, "PDF 합치기 · 분리하기 · 회전하기",
+        super().__init__(master, app,
                          "여러 PDF를 목록에 담고, 페이지 미리보기에서 순서를 바꾸거나 지우거나 회전한 뒤 하나로 합치거나 일부만 저장·낱장 분리합니다.\n"
                          "PDF 파일을 끌어다 놓아도 목록에 추가됩니다.")
         self.plist = PageList()
@@ -84,121 +81,122 @@ class OrganizePage(BasePage):
         self._size_job = None
         self._img_job = None
         self._tag_no = 0
+        self._fonts = {}        # (크기, 굵기) -> 캔버스 글꼴
+        self._theme_job = None
         self._build()
         self.update_info()
         self.enable_drop()
         self._poll_job = self.after(POLL_MS, self._poll)
+        ctk.AppearanceModeTracker.add(self._retheme, self)
 
     def _build(self):
-        # 아래쪽 저장 버튼 (먼저 배치해 두어야 창이 작아져도 가려지지 않음)
-        bottom = ctk.CTkFrame(self, fg_color="transparent")
-        bottom.pack(side="bottom", pady=14)
-        ctk.CTkButton(bottom, text="전체 페이지를 하나의 PDF로 저장", height=42,
-                      command=lambda: self.save_pages(False)).pack(side="left", padx=6)
-        ctk.CTkButton(bottom, text="선택한 페이지만 하나의 PDF로 저장", height=42,
-                      command=lambda: self.save_pages(True)).pack(side="left", padx=6)
-        ctk.CTkButton(bottom, text="선택한 페이지 낱장 분리", height=42, fg_color="#2F9E7A",
-                      hover_color="#25805F", command=self.split_checked).pack(side="left", padx=6)
-
-        # 쪽 번호 옵션 (저장 버튼 바로 위, 기본값: 체크 해제 = 번호 없음)
+        # 아래쪽 (먼저 배치해 두어야 창이 작아져도 가려지지 않음)
+        bottom = ctk.CTkFrame(self)
+        bottom.pack(side="bottom", fill="x", padx=16, pady=(8, 12))
+        self.btn_run = theme.PrimaryButton(bottom, text="전체 페이지를 하나의 PDF로 저장", width=210,
+                                           command=lambda: self.save_pages(False))
+        self.btn_run.pack(side="right")
+        ctk.CTkButton(bottom, text="선택한 페이지만 하나의 PDF로 저장", width=200, height=theme.PRIMARY_H,
+                      command=lambda: self.save_pages(True)).pack(side="right", padx=6)
+        ctk.CTkButton(bottom, text="선택한 페이지 낱장 분리", width=150, height=theme.PRIMARY_H,
+                      command=self.split_checked).pack(side="right")
+        # 쪽 번호 옵션 (기본값: 체크 해제 = 번호 없음)
         self.num_var = tk.BooleanVar(self, False)
-        opt = ctk.CTkFrame(self, fg_color="transparent")
-        opt.pack(side="bottom", pady=(6, 0))
-        ctk.CTkCheckBox(opt, text="쪽 번호 넣기  (아래쪽 가운데에 '1/전체쪽수' 형태로 표시 · 낱장 분리 시에는 미리보기 순서 번호)",
-                        variable=self.num_var).pack()
+        opt = ctk.CTkFrame(bottom)
+        opt.pack(side="left")
+        ctk.CTkCheckBox(opt, text="쪽 번호 넣기", variable=self.num_var, height=20,
+                        **theme.CHECK).pack(anchor="w")
+        ctk.CTkLabel(opt, text="아래쪽 가운데에 '1/전체쪽수' 형태로 표시\n낱장 분리 시에는 미리보기 순서 번호",
+                     font=theme.font(12), text_color=theme.SUB, justify="left", height=34).pack(anchor="w")
 
-        body = ctk.CTkFrame(self, fg_color="transparent")
-        body.pack(fill="both", expand=True, padx=28)
+        body = ctk.CTkFrame(self)
+        body.pack(fill="both", expand=True, padx=16)
 
         # ── 왼쪽: 파일 목록 (접으면 좁은 '펼치기' 띠만 남아 미리보기가 넓어짐) ──
-        left = ctk.CTkFrame(body, fg_color="transparent", width=330)
+        left = ctk.CTkFrame(body, width=270)
         left.pack(side="left", fill="y")
         left.pack_propagate(False)
         self.files_panel = left
-        head = ctk.CTkFrame(left, fg_color="transparent")
-        head.pack(fill="x", pady=(0, 6))
-        ctk.CTkLabel(head, text="① PDF 파일 목록", anchor="w",
-                     font=ctk.CTkFont(size=14, weight="bold")).pack(side="left")
-        ctk.CTkButton(head, text="◀ 접기", width=70, height=24, fg_color="#8A94A6",
-                      command=lambda: self.set_files_visible(False)).pack(side="right")
         self.fl = FileList(left, [("PDF 파일", "*.pdf")], exts={".pdf"}, unique=True,
-                           on_change=self.on_files_changed, delete_needs_focus=True)
+                           on_change=self.on_files_changed, delete_needs_focus=True,
+                           title="PDF 파일 목록", two_rows=True)
         self.fl.pack(fill="both", expand=True)
+        ctk.CTkButton(self.fl.head, text="접기", width=50, height=22, font=theme.font(12), bg_color=theme.HEAD_BG,
+                      command=lambda: self.set_files_visible(False)).pack(side="right", padx=4)
         # 접었을 때 대신 보이는 띠 (지금은 배치하지 않고 만들어만 둠)
-        self.show_button = ctk.CTkButton(body, text="▶\n\n파\n일\n목\n록", width=34, fg_color="#8A94A6",
+        self.show_button = ctk.CTkButton(body, text="파\n일\n\n목\n록", width=30,
                                          command=lambda: self.set_files_visible(True))
 
         # ── 오른쪽: 페이지 미리보기 ──
-        right = ctk.CTkFrame(body, fg_color="transparent")
-        right.pack(side="left", fill="both", expand=True, padx=(14, 0))
+        right, head, inner = theme.section(body, "페이지 미리보기")
+        right.pack(side="left", fill="both", expand=True, padx=(12, 0))
         self.preview_panel = right
-        ctk.CTkLabel(right, text="② 페이지 미리보기  (끌어서 순서 변경 · 체크한 쪽은 함께 이동·회전)", anchor="w",
-                     font=ctk.CTkFont(size=14, weight="bold")).pack(fill="x")
+        self.info = ctk.CTkLabel(head, text="", anchor="e", font=theme.font(12), text_color=theme.SUB,
+                                 fg_color=theme.HEAD_BG, bg_color=theme.HEAD_BG)
+        self.info.pack(side="right", padx=8)
 
-        r1 = ctk.CTkFrame(right, fg_color="transparent")
-        r1.pack(fill="x", pady=(6, 0))
-        self.entry = ctk.CTkEntry(r1, width=150, placeholder_text="예: 1-3,5,8")
-        self.entry.pack(side="left")
-        ctk.CTkButton(r1, text="범위 선택", width=80, command=self.apply_range).pack(side="left", padx=6)
-        ctk.CTkButton(r1, text="전체 선택", width=80, fg_color="#8A94A6",
-                      command=lambda: self.set_all(True)).pack(side="left", padx=2)
-        ctk.CTkButton(r1, text="전체 해제", width=80, fg_color="#8A94A6",
-                      command=lambda: self.set_all(False)).pack(side="left", padx=2)
+        def row(label, pady):
+            frame = ctk.CTkFrame(inner)
+            frame.pack(fill="x", padx=8, pady=pady)
+            if label:
+                ctk.CTkLabel(frame, text=label, width=66, anchor="w",
+                             font=theme.font(12), text_color=theme.SUB).pack(side="left")
+            return frame
 
-        r2 = ctk.CTkFrame(right, fg_color="transparent")
-        r2.pack(fill="x", pady=6)
-        ctk.CTkButton(r2, text="◀ 앞으로", width=80,
-                      command=lambda: self.move_checked(-1)).pack(side="left")
-        ctk.CTkButton(r2, text="뒤로 ▶", width=80,
-                      command=lambda: self.move_checked(1)).pack(side="left", padx=6)
-        ctk.CTkButton(r2, text="선택 삭제", width=80, fg_color="#D9534F", hover_color="#B8413D",
-                      command=self.delete_checked).pack(side="left", padx=2)
-        ctk.CTkButton(r2, text="순서·삭제·회전 초기화", width=140, fg_color="#8A94A6",
-                      command=self.ask_reset).pack(side="left", padx=6)
+        def button(frame, text, width, command, **pack):
+            ctk.CTkButton(frame, text=text, width=width, height=theme.BUTTON_H,
+                          command=command).pack(**{"side": "left", "padx": (0, 4), **pack})
 
-        r2b = ctk.CTkFrame(right, fg_color="transparent")
-        r2b.pack(fill="x", pady=(0, 6))
-        ctk.CTkLabel(r2b, text="선택한 쪽 회전").pack(side="left", padx=(0, 8))
-        for text, delta, padx in (("↺ 왼쪽 90°", -90, 0), ("↻ 오른쪽 90°", 90, 6), ("180° 회전", 180, 0)):
-            ctk.CTkButton(r2b, text=text, width=100, fg_color="#2F9E7A", hover_color="#25805F",
-                          command=lambda d=delta: self.rotate_checked(d)).pack(side="left", padx=padx)
+        r1 = row("쪽 선택", (6, 0))
+        button(r1, "순서·삭제·회전 초기화", 130, self.ask_reset, side="right", padx=0)
+        self.entry = ctk.CTkEntry(r1, width=104, height=theme.BUTTON_H, placeholder_text="예: 1-3,5,8")
+        self.entry.pack(side="left", padx=(0, 4))
+        button(r1, "범위 선택", 66, self.apply_range)
+        button(r1, "전체 선택", 66, lambda: self.set_all(True))
+        button(r1, "전체 해제", 66, lambda: self.set_all(False))
 
-        r3 = ctk.CTkFrame(right, fg_color="transparent")
-        r3.pack(fill="x", pady=(0, 4))
-        ctk.CTkLabel(r3, text="미리보기 크기").pack(side="left")
-        ctk.CTkLabel(r3, text="작게", text_color="#667085",
-                     font=ctk.CTkFont(size=11)).pack(side="left", padx=(8, 2))
-        self.size_slider = ctk.CTkSlider(r3, from_=self.MIN_PCT, to=self.MAX_PCT, width=200,
+        r2 = row("선택한 쪽", (4, 0))
+        button(r2, "앞으로", 52, lambda: self.move_checked(-1))
+        button(r2, "뒤로", 46, lambda: self.move_checked(1))
+        button(r2, "왼쪽 90°", 68, lambda: self.rotate_checked(-90))
+        button(r2, "오른쪽 90°", 76, lambda: self.rotate_checked(90))
+        button(r2, "180° 회전", 68, lambda: self.rotate_checked(180))
+        button(r2, "선택 삭제", 66, self.delete_checked)
+
+        r3 = row(None, (4, 6))
+        ctk.CTkLabel(r3, text="미리보기 크기", font=theme.font(12),
+                     text_color=theme.SUB).pack(side="left")
+        small = dict(font=theme.font(12), text_color=theme.SUB)
+        ctk.CTkLabel(r3, text="작게", **small).pack(side="left", padx=(8, 2))
+        self.size_slider = ctk.CTkSlider(r3, from_=self.MIN_PCT, to=self.MAX_PCT, width=100,
                                          number_of_steps=self.MAX_PCT - self.MIN_PCT,
                                          command=lambda v: self.set_thumb_percent(int(round(v))))
         self.size_slider.set(self.DEFAULT_PCT)
         self.size_slider.pack(side="left")
-        ctk.CTkLabel(r3, text="크게", text_color="#667085",
-                     font=ctk.CTkFont(size=11)).pack(side="left", padx=(2, 8))
+        ctk.CTkLabel(r3, text="크게", **small).pack(side="left", padx=(2, 6))
         # 비율을 숫자로 직접 입력 (Enter 를 누르거나 다른 입력칸으로 옮기면 적용)
-        self.size_entry = ctk.CTkEntry(r3, width=48, justify="right")
+        self.size_entry = ctk.CTkEntry(r3, width=44, height=theme.BUTTON_H, justify="right")
         self.size_entry.pack(side="left")
         self.size_entry.insert(0, str(self.DEFAULT_PCT))
         for key in ("<Return>", "<KP_Enter>", "<FocusOut>"):
             self.size_entry.bind(key, self.apply_size_entry)
-        ctk.CTkLabel(r3, text="%", text_color="#667085").pack(side="left", padx=(3, 0))
+        ctk.CTkLabel(r3, text="%", **small).pack(side="left", padx=(3, 0))
+        ctk.CTkLabel(r3, text="끌어서 순서 변경, 체크한 쪽은 함께 이동·회전", **small).pack(side="right")
 
-        self.info = ctk.CTkLabel(right, text="", anchor="w", text_color="#667085")
-        self.info.pack(fill="x")
-
-        view = ctk.CTkFrame(right, fg_color="white", corner_radius=10)
-        view.pack(fill="both", expand=True, pady=(4, 0))
-        self.cv = tk.Canvas(view, bg="white", bd=0, highlightthickness=0, yscrollincrement=1,
-                            width=100, height=100)
-        scrollbar = ctk.CTkScrollbar(view, command=self.cv.yview)
+        theme.line(inner).pack(fill="x")
+        view = ctk.CTkFrame(inner)
+        view.pack(fill="both", expand=True)
+        self.cv = tk.Canvas(view, bd=0, highlightthickness=0, yscrollincrement=1, width=100, height=100)
+        theme.paint(self.cv, bg=theme.BG)
+        scrollbar = ctk.CTkScrollbar(view, command=self.cv.yview, height=100)
 
         def on_scroll(first, last):
             scrollbar.set(first, last)
             self._schedule_images()  # 새로 보이게 된 쪽의 그림을 올림
 
         self.cv.configure(yscrollcommand=on_scroll)
-        scrollbar.pack(side="right", fill="y", padx=(0, 3), pady=6)
-        self.cv.pack(side="left", fill="both", expand=True, padx=(6, 2), pady=8)
+        scrollbar.pack(side="right", fill="y", padx=(0, 2), pady=4)
+        self.cv.pack(side="left", fill="both", expand=True, padx=(6, 2), pady=4)
         self.cv.bind("<Configure>", self._on_resize)
         self.cv.bind("<MouseWheel>", self._on_wheel)
         self.cv.bind("<ButtonPress-1>", self._press)
@@ -206,10 +204,11 @@ class OrganizePage(BasePage):
         self.cv.bind("<ButtonRelease-1>", self._release)
 
     def destroy(self):
-        for job in (self._poll_job, self._relayout_job, self._size_job, self._img_job):
+        ctk.AppearanceModeTracker.remove(self._retheme)
+        for job in (self._poll_job, self._relayout_job, self._size_job, self._img_job, self._theme_job):
             if job:
                 self.after_cancel(job)
-        self._poll_job = self._relayout_job = self._size_job = self._img_job = None
+        self._poll_job = self._relayout_job = self._size_job = self._img_job = self._theme_job = None
         self.worker.close()
         super().destroy()
 
@@ -357,12 +356,19 @@ class OrganizePage(BasePage):
         return max(1, int(w * f)), max(1, int(h * f))
 
     def _caption(self, index, item):
-        """예) '3번 · 문서 2쪽 · ↻90°' (회전한 쪽만 각도 표시)"""
+        """(번호, 설명). 예) ('3번', '회의 자료 2쪽 ↻90°') (회전한 쪽만 각도 표시)"""
         name = os.path.splitext(os.path.basename(item.path))[0]
         if len(name) > 10:
             name = name[:10] + "…"
-        text = f"{index + 1}번 · {name} {item.no + 1}쪽"
-        return text + f" · ↻{item.rot}°" if item.rot else text
+        text = f"{name} {item.no + 1}쪽"
+        return f"{index + 1}번", f"{text} ↻{item.rot}°" if item.rot else text
+
+    def _font(self, size, weight="normal"):
+        """캔버스에 쓰는 글꼴. size 는 실제 픽셀."""
+        key = (size, weight)
+        if key not in self._fonts:
+            self._fonts[key] = tkfont.Font(self.cv, family=FONT, size=-size, weight=weight)
+        return self._fonts[key]
 
     def _draw_cell(self, cell, item, caption, size):
         """칸을 (0, 0)을 위쪽 가운데로 해서 새로 그립니다."""
@@ -373,37 +379,58 @@ class OrganizePage(BasePage):
         width = int(max(w, 60 * sc) + 12 * sc)
         top = int(15 * sc)
         tags = ("cell", cell.tag)
-        text = cv.create_text(0, top + h + 8 * sc, anchor="n", text=caption, justify="center", fill="#667085",
-                              font=(FONT, -round(11 * sc)), width=(self.thumb_w + 10) * sc, tags=tags)
-        check_y = int(cv.bbox(text)[3] + 22 * sc)
-        height = int(check_y + 17 * sc)
-        cell.background = _round_rect(cv, -width / 2, 0, width / 2, height, 8 * sc,
-                                      fill=self.C_NORMAL, outline="", tags=tags)
-        cv.tag_lower(cell.background, text)
+        number, detail = caption
+        bold, plain = self._font(round(12 * sc), "bold"), self._font(round(11 * sc))
+        box, gap = 14 * sc, 5 * sc
+        number_w, detail_w = bold.measure(number), plain.measure(detail)
+        first_w = box + gap + number_w
+        one_line = first_w + gap + detail_w <= width - 8 * sc
+        total = first_w + gap + detail_w if one_line else first_w
+        start = -total / 2
+        check_y = int(top + h + 16 * sc)
+        cv.create_text(start + box + gap, check_y, anchor="w", text=number, fill=theme.pick(theme.TEXT),
+                       font=bold, tags=tags)
+        if one_line:
+            cv.create_text(start + first_w + gap, check_y, anchor="w", text=detail,
+                           fill=theme.pick(theme.SUB), font=plain, tags=tags)
+            height = int(check_y + 14 * sc)
+        else:
+            line = cv.create_text(0, check_y + 10 * sc, anchor="n", text=detail, justify="center",
+                                  fill=theme.pick(theme.SUB), font=plain, width=width - 8 * sc, tags=tags)
+            height = int(cv.bbox(line)[3] + 6 * sc)
+        cell.background = cv.create_rectangle(-width / 2, 0, width / 2, height, tags=tags)
+        cv.tag_lower(cell.background, tags[1])
+        self._style_cell(cell, item.checked)
         cv.create_rectangle(-width / 2 + 6 * sc, 6 * sc, width / 2 - 6 * sc, 11 * sc, width=0,
                             fill=self.file_colors.get(item.path, "#8A94A6"), tags=tags)
         left = -(w // 2)
-        cv.create_rectangle(left, top, left + w, top + h, width=0, fill=self.C_BLANK, tags=tags)
+        cv.create_rectangle(left, top, left + w, top + h, width=0, fill=theme.pick(self.C_BLANK), tags=tags)
         cell.width, cell.height = width, height
         cell.picture = (left, top, w, h)
-        cell.check = (int(-18 * sc), check_y)
+        cell.check = (int(start + box / 2), check_y)
+        cell.check_right = int(start + first_w + 4 * sc)
         cell.x = cell.y = 0
         self._draw_check(cell, item.checked)
+
+    def _style_cell(self, cell, checked):
+        """칸의 바탕과 테두리. 체크한 칸은 강조색 2px."""
+        self.cv.itemconfigure(cell.background, fill=theme.pick(theme.BG),
+                              outline=theme.pick(theme.ACCENT if checked else theme.LINE),
+                              width=max(2, round(2 * self._scaling())) if checked else 1)
 
     def _draw_check(self, cell, checked):
         cv, sc = self.cv, self._scaling()
         mark = cell.tag + "mark"
         cv.delete(mark)
         x, y = cell.x + cell.check[0], cell.y + cell.check[1]
-        r, tags = 12 * sc, ("cell", cell.tag, mark)
-        _round_rect(cv, x - r, y - r, x + r, y + r, 5 * sc, tags=tags, width=max(2, round(3 * sc)),
-                    fill="#3B8ED0" if checked else self.C_NORMAL,
-                    outline="#3B8ED0" if checked else "#3E454A")
+        r, tags = 7 * sc, ("cell", cell.tag, mark)
+        cv.create_rectangle(x - r, y - r, x + r, y + r, tags=tags, width=1,
+                            fill=theme.pick(theme.ACCENT if checked else theme.BG),
+                            outline=theme.pick(theme.ACCENT if checked else theme.CHECK_BORDER))
         if checked:
-            cv.create_line(x - 6 * sc, y, x - 2 * sc, y + 5 * sc, x + 6 * sc, y - 5 * sc,
-                           fill="white", width=max(2, round(2 * sc)), tags=tags)
-        cv.create_text(x + 18 * sc, y, anchor="w", text="선택", fill="#1F2A44",
-                       font=(FONT, -round(13 * sc)), tags=tags)
+            cv.create_line(x - 4 * sc, y, x - 1 * sc, y + 3 * sc, x + 4 * sc, y - 3 * sc,
+                           fill=theme.WHITE, width=max(2, round(2 * sc)), tags=tags)
+        self._style_cell(cell, checked)
         cell.checked = checked
 
     def _slot(self):
@@ -464,6 +491,18 @@ class OrganizePage(BasePage):
         width, height = self.cv.winfo_width(), self.cv.winfo_height()
         self.cv.configure(scrollregion=(0, 0, width, max(self.content_h, height)))
         self._schedule_images()
+
+    # ───────── 화면 밝기 ─────────
+    def _retheme(self, _mode=None):
+        """화면 밝기가 바뀌면 캔버스에 그린 칸을 다시 그립니다."""
+        if self._theme_job is None:
+            self._theme_job = self.after(1, self._redraw_all)
+
+    def _redraw_all(self):
+        self._theme_job = None
+        for cell in self.cells.values():
+            cell.signature = None
+        self.relayout()
 
     # ───────── 그림 올리기 ─────────
     def _schedule_images(self, delay=15):
@@ -689,7 +728,7 @@ class OrganizePage(BasePage):
             return
         cell, sc = self.cells[item], self._scaling()
         cx, cy = cell.x + cell.check[0], cell.y + cell.check[1]
-        if cx - 12 * sc <= x <= cx + 46 * sc and abs(y - cy) <= 12 * sc:   # 체크 표시와 '선택' 글자
+        if cx - 12 * sc <= x <= cell.x + cell.check_right and abs(y - cy) <= 12 * sc:   # 체크 표시와 번호
             item.checked = not item.checked
             self._draw_check(cell, item.checked)
             return self.update_info()
@@ -699,7 +738,7 @@ class OrganizePage(BasePage):
     def _paint(self, item, color):
         cell = self.cells.get(item)
         if cell:
-            self.cv.itemconfigure(cell.background, fill=color)
+            self.cv.itemconfigure(cell.background, fill=theme.pick(color))
 
     def _motion(self, event):
         d = self.drag
@@ -714,7 +753,7 @@ class OrganizePage(BasePage):
         target = self._item_under(event)
         if target is not None and target is not d["target"]:
             if d["target"] is not None and d["target"] not in d["group"]:
-                self._paint(d["target"], self.C_NORMAL)
+                self._paint(d["target"], theme.BG)
             d["target"] = target
         if d["target"] is not None and d["target"] not in d["group"]:    # 놓을 칸은 노랗게
             self._paint(d["target"], self.C_TARGET)
@@ -730,7 +769,7 @@ class OrganizePage(BasePage):
             return
         target = self._item_under(event) or d["target"]
         for item in self.plist.items:
-            self._paint(item, self.C_NORMAL)
+            self._paint(item, theme.BG)
         present = set(self.plist.items)      # 끄는 사이에 파일이 빠졌을 수 있습니다.
         if target in present and d["item"] in present:
             group = [e for e in d["group"] if e in present]

@@ -11,8 +11,8 @@ def done(app, messages):
 
 def test_menu_order(app):
     assert list(app.pages) == ["extract", "merge", "mask", "image", "compress"]
-    assert app.buttons["mask"].cget("text") == "⬛  PDF 비식별화"
-    assert app.buttons["merge"].cget("text") == "📎  PDF로 변환하기"
+    assert app.buttons["mask"].cget("text") == "PDF 비식별화"
+    assert app.buttons["merge"].cget("text") == "PDF로 변환하기"
 
 
 def test_convert_page_merges_pdf_and_image(app, make_pdf, tmp_path, monkeypatch, messages):

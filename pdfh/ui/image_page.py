@@ -1,46 +1,50 @@
 """PDF -> 이미지 변환 화면."""
 import os
+import tkinter as tk
 from tkinter import filedialog, messagebox
 
 import customtkinter as ctk
 
 from pdfh.images import export_images
-from pdfh.ui.widgets import BasePage
+from pdfh.ui import theme
+from pdfh.ui.widgets import BasePage, clip_name
 
 
 class ImagePage(BasePage):
     def __init__(self, master, app):
-        super().__init__(master, app, "PDF → 이미지 변환하기",
+        super().__init__(master, app,
                          "PDF의 모든 페이지를 이미지 파일로 저장합니다. PDF 파일을 끌어다 놓아도 불러옵니다.")
         self.src = None
-        card = ctk.CTkFrame(self, fg_color="white", corner_radius=12)
-        card.pack(fill="x", padx=28)
-        r1 = ctk.CTkFrame(card, fg_color="transparent")
-        r1.pack(fill="x", padx=20, pady=(20, 8))
-        ctk.CTkButton(r1, text="PDF 파일 선택", width=130, command=self.load).pack(side="left")
-        self.name = ctk.CTkLabel(r1, text="선택된 파일 없음", text_color="#667085")
-        self.name.pack(side="left", padx=12)
+        form = theme.FormTable(self)
+        form.pack(fill="x", padx=16)
 
-        r2 = ctk.CTkFrame(card, fg_color="transparent")
-        r2.pack(fill="x", padx=20, pady=8)
-        ctk.CTkLabel(r2, text="이미지 형식").pack(side="left")
-        self.fmt = ctk.CTkSegmentedButton(r2, values=["jpg", "png", "bmp"])
-        self.fmt.set("jpg")
-        self.fmt.pack(side="left", padx=(10, 30))
-        ctk.CTkLabel(r2, text="해상도(DPI)").pack(side="left")
-        self.dpi = ctk.CTkComboBox(r2, values=["72", "100", "150", "200", "300"], width=90)
+        cell = form.row("PDF 파일")
+        ctk.CTkButton(cell, text="PDF 파일 선택", width=130, height=theme.BUTTON_H,
+                      command=self.load).pack(side="left")
+        self.name = ctk.CTkLabel(cell, text="선택된 파일 없음", text_color=theme.SUB, justify="left", anchor="w")
+        self.name.pack(side="left", padx=10)
+
+        cell = form.row("이미지 형식")
+        self.fmt = tk.StringVar(self, "jpg")
+        for fmt in ("jpg", "png", "bmp"):
+            ctk.CTkRadioButton(cell, text=fmt, variable=self.fmt, value=fmt, width=70, height=theme.BUTTON_H,
+                               **theme.RADIO).pack(side="left")
+
+        cell = form.row("해상도(DPI)")
+        self.dpi = ctk.CTkComboBox(cell, values=["72", "100", "150", "200", "300"], width=90,
+                                   height=theme.BUTTON_H)
         self.dpi.set("150")
-        self.dpi.pack(side="left", padx=10)
+        self.dpi.pack(side="left")
 
-        ctk.CTkButton(card, text="변환하여 폴더에 저장", height=42,
-                      command=self.convert).pack(pady=(14, 22))
+        self.btn_run = theme.PrimaryButton(self, text="변환하여 폴더에 저장", width=200, command=self.convert)
+        self.btn_run.pack(anchor="e", padx=16, pady=(12, 0))
         self.enable_drop()
 
     def load(self, p=None):
         p = p or self.pick_pdf()
         if p:
             self.src = p
-            self.name.configure(text=os.path.basename(p))
+            self.name.configure(text=clip_name(os.path.basename(p)), text_color=theme.TEXT)
 
     def convert(self):
         if not self.src:

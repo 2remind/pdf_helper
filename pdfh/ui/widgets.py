@@ -6,8 +6,11 @@ from tkinter import filedialog, messagebox
 import customtkinter as ctk
 from tkinterdnd2 import DND_FILES
 
-from pdfh.common import BG, FONT, natural_key, same_path
+from pdfh.common import FONT, natural_key, same_path
 from pdfh.convert import ALL_EXT
+from pdfh.ui import theme
+
+NAME_WIDTH = 520      # 고른 파일 이름이 두 줄까지 차지하는 폭
 
 SAME_NAME_MESSAGE = "원본 파일과 다른 이름으로 저장해 주세요."
 
@@ -32,6 +35,11 @@ def typing(widget):
     return focus is not None and focus.winfo_class() in ("Entry", "Text", "TEntry")
 
 
+def clip_name(text):
+    """긴 파일 이름은 두 줄까지만, 넘치면 가운데를 줄입니다."""
+    return theme.clip(text, theme.font(13).measure, NAME_WIDTH)
+
+
 class FileList(ctk.CTkFrame):
     """추가 / 삭제 / 정렬 / 끌어서 순서 바꾸기가 되는 파일 목록
 
@@ -44,8 +52,8 @@ class FileList(ctk.CTkFrame):
     """
 
     def __init__(self, master, filetypes, exts=None, unique=False,
-                 on_change=None, delete_needs_focus=False):
-        super().__init__(master, fg_color="transparent")
+                 on_change=None, delete_needs_focus=False, title="파일 목록", two_rows=False):
+        super().__init__(master)
         self.paths = []
         self.filetypes = filetypes
         self.exts = exts or ALL_EXT
@@ -60,18 +68,36 @@ class FileList(ctk.CTkFrame):
         self.is_dragging = False
         self.order_before = []  # 드래그를 시작하기 직전의 순서 (취소할 때 되돌리기 위해)
 
-        box = ctk.CTkFrame(self, corner_radius=10, fg_color="white",
-                           border_width=1, border_color="#D5DAE3")
-        box.pack(side="left", fill="both", expand=True)
+        # 버튼 줄을 먼저 배치해 두어야 창이 작아져도 목록만 줄어듭니다.
+        buttons = [("파일 추가", self.add), ("선택 삭제", self.remove), ("전체 비우기", self.clear),
+                   ("이름 오름차순", lambda: self.sort_by_name(False)),
+                   ("이름 내림차순", lambda: self.sort_by_name(True))]
+        rows = (buttons[:3], buttons[3:]) if two_rows else (buttons,)
+        area = ctk.CTkFrame(self)
+        area.pack(side="bottom", fill="x", pady=(6, 0))
+        for row in rows:
+            line = ctk.CTkFrame(area)
+            line.pack(fill="x", pady=(0, 4) if row is not rows[-1] else 0)
+            for i, (text, cmd) in enumerate(row):
+                button = ctk.CTkButton(line, text=text, width=70 if two_rows else 100,
+                                       height=theme.BUTTON_H, command=cmd)
+                button.pack(side="left", fill="x", expand=two_rows, padx=(6 if i else 0, 0))
+
+        box, self.head, body = theme.section(self, title)
+        box.pack(fill="both", expand=True)
+        hint = "목록의 파일을 끌어서 순서를\n바꿀 수 있습니다. (Delete 키로 삭제)" if two_rows \
+            else "목록의 파일을 끌어서 순서를 바꿀 수 있습니다. (Delete 키로 삭제)"
+        ctk.CTkLabel(body, text=hint, text_color=theme.SUB, font=theme.font(12), justify="left",
+                     anchor="w").pack(side="bottom", fill="x", padx=8, pady=4)
         # exportselection=False: 다른 입력칸을 눌러도 목록의 선택이 풀리지 않게 함
-        self.lb = tk.Listbox(box, selectmode="extended", bd=0, bg="white",
-                             highlightthickness=0, activestyle="none",
-                             exportselection=False,
-                             font=(FONT, 11), selectbackground="#3B8ED0")
-        sb = ctk.CTkScrollbar(box, command=self.lb.yview)
+        self.lb = tk.Listbox(body, selectmode="extended", bd=0, highlightthickness=0, activestyle="none",
+                             exportselection=False, font=(FONT, 11), height=3)
+        theme.paint(self.lb, bg=theme.BG, fg=theme.TEXT, selectbackground=theme.ACCENT,
+                    selectforeground=theme.WHITE)
+        sb = ctk.CTkScrollbar(body, command=self.lb.yview, height=40)
         self.lb.configure(yscrollcommand=sb.set)
-        sb.pack(side="right", fill="y", padx=(0, 2), pady=6)
-        self.lb.pack(side="left", fill="both", expand=True, padx=8, pady=8)
+        sb.pack(side="right", fill="y", padx=(0, 2), pady=4)
+        self.lb.pack(side="left", fill="both", expand=True, padx=8, pady=6)
 
         # 키보드 Delete 로 삭제 (창 전체에서 받되, 이 화면이 보일 때만 동작)
         top = self.winfo_toplevel()
@@ -82,19 +108,6 @@ class FileList(ctk.CTkFrame):
         self.lb.bind("<Button-1>", self.on_drag_start)
         self.lb.bind("<B1-Motion>", self.on_drag_motion)
         self.lb.bind("<ButtonRelease-1>", self.on_drag_release)
-
-        side = ctk.CTkFrame(self, fg_color="transparent")
-        side.pack(side="left", fill="y", padx=(12, 0))
-        for text, cmd in [("＋ 파일 추가", self.add), ("－ 선택 삭제", self.remove),
-                          ("전체 비우기", self.clear)]:
-            ctk.CTkButton(side, text=text, width=110, command=cmd).pack(pady=4)
-        ctk.CTkButton(side, text="이름 ↑ 오름차순", width=110, fg_color="#8A94A6",
-                      command=lambda: self.sort_by_name(False)).pack(pady=(14, 4))
-        ctk.CTkButton(side, text="이름 ↓ 내림차순", width=110, fg_color="#8A94A6",
-                      command=lambda: self.sort_by_name(True)).pack(pady=4)
-        ctk.CTkLabel(side, text="※ 목록의 파일을\n끌어서 순서를\n바꿀 수 있습니다.\n(Delete 키로 삭제)",
-                     text_color="#667085", justify="left",
-                     font=ctk.CTkFont(size=11)).pack(pady=(10, 0))
 
     def _notify(self, kind, old):
         """목록이 바뀐 것을 화면(페이지)에 알립니다. 순서 변경은 화면이 거절하면 되돌립니다."""
@@ -258,15 +271,13 @@ class FileList(ctk.CTkFrame):
 
 
 class BasePage(ctk.CTkFrame):
-    """화면 공통 틀: 제목·설명, 끌어다 놓기, 창 전체 키."""
+    """화면 공통 틀: 설명, 끌어다 놓기, 창 전체 키."""
 
-    def __init__(self, master, app, title, desc):
-        super().__init__(master, fg_color=BG, corner_radius=0)
+    def __init__(self, master, app, desc):
+        super().__init__(master)
         self.app = app
-        ctk.CTkLabel(self, text=title, anchor="w",
-                     font=ctk.CTkFont(size=22, weight="bold")).pack(fill="x", padx=28, pady=(24, 0))
-        ctk.CTkLabel(self, text=desc, anchor="w", justify="left",
-                     text_color="#667085").pack(fill="x", padx=28, pady=(2, 14))
+        ctk.CTkLabel(self, text=desc, anchor="w", justify="left", font=theme.font(12),
+                     text_color=theme.SUB).pack(fill="x", padx=16, pady=(12, 10))
 
     def pick_pdf(self):
         return filedialog.askopenfilename(filetypes=[("PDF 파일", "*.pdf")])

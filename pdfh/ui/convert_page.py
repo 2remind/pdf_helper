@@ -8,25 +8,27 @@ import customtkinter as ctk
 
 from pdfh.compose import merge_files
 from pdfh.convert import FILETYPES, convert_all
+from pdfh.ui import theme
 from pdfh.ui.widgets import BasePage, FileList, ask_save_pdf
 
 
 class ConvertPage(BasePage):
     def __init__(self, master, app):
-        super().__init__(master, app, "PDF로 변환하기",
+        super().__init__(master, app,
                          "PDF, 한글, 파워포인트, 엑셀, 워드, 이미지 파일을 목록에 담고 순서를 정해 하나의 PDF로 저장합니다.\n"
-                         "※ 한글 파일 추가 시 접근 허용 팝업이 뜨면 허용을 눌러주세요.")
-        self.fl = FileList(self, FILETYPES)
-        self.fl.pack(fill="both", expand=True, padx=28)
-
+                         "한글 파일 추가 시 접근 허용 팝업이 뜨면 허용을 눌러주세요.")
+        # 아래쪽을 먼저 배치해 두어야 창이 작아져도 저장 버튼이 가려지지 않음
+        bottom = ctk.CTkFrame(self)
+        bottom.pack(side="bottom", fill="x", padx=16, pady=(10, 14))
+        self.btn_run = theme.PrimaryButton(bottom, text="목록 순서대로 PDF 저장", width=200, command=self.save)
+        self.btn_run.pack(side="right")
         # 쪽 번호 옵션 (기본값: 체크 해제 = 번호 없음)
         self.num_var = tk.BooleanVar(self, False)
-        ctk.CTkCheckBox(self, text="쪽 번호 넣기  (아래쪽 가운데에 '1/전체쪽수' 형태로 표시)",
-                        variable=self.num_var).pack(pady=(14, 0))
+        ctk.CTkCheckBox(bottom, text="쪽 번호 넣기  (아래쪽 가운데에 '1/전체쪽수' 형태로 표시)",
+                        variable=self.num_var, **theme.CHECK).pack(side="left")
 
-        ctk.CTkButton(self, text="목록 순서대로 PDF 저장", height=44,
-                      font=ctk.CTkFont(size=15, weight="bold"),
-                      command=self.save).pack(pady=18)
+        self.fl = FileList(self, FILETYPES)
+        self.fl.pack(fill="both", expand=True, padx=16)
         self.enable_drop()
 
     def handle_drop(self, paths):

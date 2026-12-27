@@ -7,6 +7,7 @@ import customtkinter as ctk
 
 from pdfh import __version__
 from pdfh.common import ICON
+from pdfh.ui import theme
 
 SOURCE_URL = f"https://github.com/2remind/pdf_helper/releases/tag/v{__version__}"
 NOTICE = (
@@ -36,7 +37,7 @@ def show_about(parent):
     win.title("정보·라이선스")
     win.iconbitmap(ICON)
     win.geometry("680x520")
-    ctk.CTkButton(win, text="소스코드 열기",
+    ctk.CTkButton(win, text="소스코드 열기", height=theme.BUTTON_H,
                   command=lambda: webbrowser.open(SOURCE_URL)).pack(side="bottom", pady=10)
     box = ctk.CTkTextbox(win, wrap="word")
     box.pack(fill="both", expand=True, padx=10, pady=(10, 0))
@@ -44,4 +45,5 @@ def show_about(parent):
     box.configure(state="disabled")
     win.transient(parent)
     win.after(100, win.lift)
+    win.after(100, lambda: theme.dark_titlebar(win))       # 어두운 화면에서 제목줄이 흰색으로 남지 않게
     return win

@@ -7,40 +7,43 @@ import customtkinter as ctk
 
 from pdfh.common import fmt_size
 from pdfh.compress import LEVELS, compress_file
-from pdfh.ui.widgets import BasePage, ask_save_pdf
+from pdfh.ui import theme
+from pdfh.ui.widgets import BasePage, ask_save_pdf, clip_name
 
 
 class CompressPage(BasePage):
     def __init__(self, master, app):
-        super().__init__(master, app, "PDF 용량 줄이기",
+        super().__init__(master, app,
                          "압축 강도를 고르고 저장하면 새 파일로 만들어집니다. 원본은 그대로 남습니다. "
                          "PDF 파일을 끌어다 놓아도 불러옵니다.\n"
-                         "※ 어떤 경우에도 결과가 원본보다 커지지는 않습니다. (더 줄일 수 없으면 원본 용량 그대로 저장)")
+                         "어떤 경우에도 결과가 원본보다 커지지는 않습니다. (더 줄일 수 없으면 원본 용량 그대로 저장)")
         self.src = None
-        card = ctk.CTkFrame(self, fg_color="white", corner_radius=12)
-        card.pack(fill="x", padx=28)
-        r1 = ctk.CTkFrame(card, fg_color="transparent")
-        r1.pack(fill="x", padx=20, pady=(20, 8))
-        ctk.CTkButton(r1, text="PDF 파일 선택", width=130, command=self.load).pack(side="left")
-        self.name = ctk.CTkLabel(r1, text="선택된 파일 없음", text_color="#667085")
-        self.name.pack(side="left", padx=12)
+        form = theme.FormTable(self)
+        form.pack(fill="x", padx=16)
 
+        cell = form.row("PDF 파일")
+        ctk.CTkButton(cell, text="PDF 파일 선택", width=130, height=theme.BUTTON_H,
+                      command=self.load).pack(side="left")
+        self.name = ctk.CTkLabel(cell, text="선택된 파일 없음", text_color=theme.SUB, justify="left", anchor="w")
+        self.name.pack(side="left", padx=10)
+
+        cell = form.row("압축 강도")
         self.level = tk.StringVar(self, "high")
         for key, title, desc in LEVELS:
-            row = ctk.CTkFrame(card, fg_color="transparent")
-            row.pack(fill="x", padx=20, pady=4)
-            ctk.CTkRadioButton(row, text=title, variable=self.level, value=key,
-                               font=ctk.CTkFont(size=14, weight="bold")).pack(anchor="w")
-            ctk.CTkLabel(row, text=desc, text_color="#667085", anchor="w", justify="left",
-                         wraplength=720).pack(anchor="w", padx=28)
-        ctk.CTkButton(card, text="압축하여 저장", height=42, command=self.run).pack(pady=(14, 22))
+            ctk.CTkRadioButton(cell, text=title, variable=self.level, value=key, height=24,
+                               font=theme.font(13, "bold"), **theme.RADIO).pack(anchor="w", pady=(2, 0))
+            ctk.CTkLabel(cell, text=desc, text_color=theme.SUB, font=theme.font(12), anchor="w",
+                         justify="left", wraplength=640).pack(anchor="w", padx=24, pady=(0, 4))
+        self.btn_run = theme.PrimaryButton(self, text="압축하여 저장", width=200, command=self.run)
+        self.btn_run.pack(anchor="e", padx=16, pady=(12, 0))
         self.enable_drop()
 
     def load(self, p=None):
         p = p or self.pick_pdf()
         if p:
             self.src = p
-            self.name.configure(text=f"{os.path.basename(p)}  ({fmt_size(os.path.getsize(p))})")
+            self.name.configure(text=clip_name(f"{os.path.basename(p)}  ({fmt_size(os.path.getsize(p))})"),
+                                text_color=theme.TEXT)
 
     def run(self):
         if not self.src:

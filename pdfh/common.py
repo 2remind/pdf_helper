@@ -13,7 +13,6 @@ from PIL import Image
 RESOURCE_DIR = getattr(sys, "_MEIPASS", os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ICON = os.path.join(RESOURCE_DIR, "pdf_helper.ico")   # 창 제목 표시줄·작업 표시줄 아이콘
 FONT = "Malgun Gothic"
-BG = "#EEF1F6"
 # 합치기 화면에서 '어느 파일의 쪽인지' 구분하는 색깔 띠 (파일마다 하나씩 돌아가며 사용)
 FILE_COLORS = ["#3B8ED0", "#2F9E7A", "#E8913A", "#9B59B6",
                "#D9534F", "#17A2B8", "#8E9A3B", "#C0558F"]

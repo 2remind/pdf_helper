@@ -54,7 +54,7 @@ def test_load_starts_in_common_mode_page_one(page):
     assert page.per_page is False and page.index == 0 and page.page_count == 3
     assert page.boxes.common == [] and page.boxes.edited_pages() == []
     assert page.target is None and page.view is not None
-    assert page.mode_switch.get() == "모든 쪽 공통"
+    assert page.mode_var.get() == "모든 쪽 공통"
     assert page.page_entry.cget("state") == "disabled"
 
 

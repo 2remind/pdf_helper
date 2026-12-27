@@ -1,6 +1,19 @@
 import pymupdf
 import pytest
 
+from pdfh import settings
+
+
+@pytest.fixture(scope="session", autouse=True)
+def temp_settings(tmp_path_factory):
+    """시험이 사용자의 %APPDATA% 설정을 읽거나 쓰지 않게 합니다."""
+    path = tmp_path_factory.mktemp("appdata") / "config.json"
+    patch = pytest.MonkeyPatch()
+    patch.setattr(settings, "settings_file", lambda: path)
+    yield path
+    patch.undo()
+
+
 @pytest.fixture
 def make_pdf(tmp_path):
     """쪽마다 '{이름} {n}쪽' 글자를 넣은 PDF를 한글·공백이 든 폴더에 만듭니다."""

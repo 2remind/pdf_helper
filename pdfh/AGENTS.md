@@ -16,6 +16,7 @@
 | `images.py` | PDF → 이미지 |
 | `mask.py` | 비식별화 상자 상태와 삭제 저장 |
 | `pagelist.py` | 합치기 화면의 쪽 목록 상태 |
+| `settings.py` | `%APPDATA%\pdf_helper\config.json`에 화면 밝기 저장 |
 | `thumbs.py` | 백그라운드 미리보기 일꾼 |
 
 ## Subdirectories

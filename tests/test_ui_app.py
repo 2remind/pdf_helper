@@ -8,7 +8,7 @@ from ui_helpers import OFFSCREEN, pump, wait_until
 
 class Blank(BasePage):
     def __init__(self, master, app):
-        super().__init__(master, app, "제목", "설명")
+        super().__init__(master, app, "설명")
 
 
 def test_menu_switch():

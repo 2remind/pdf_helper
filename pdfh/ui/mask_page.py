@@ -10,7 +10,8 @@ from PIL import Image, ImageTk
 
 from pdfh.common import FONT, format_pages, open_pdf, render_page
 from pdfh.mask import MaskBoxes, mask_pdf
-from pdfh.ui.widgets import BasePage, ask_save_pdf
+from pdfh.ui import theme
+from pdfh.ui.widgets import BasePage, ask_save_pdf, clip_name
 
 
 class MaskPage(BasePage):
@@ -29,12 +30,13 @@ class MaskPage(BasePage):
     PREVIEW_MAX_SIDE = 2200  # 아주 큰 도면도 감당할 수 있게 그림의 긴 변 최대 픽셀 제한
     CACHE_PAGES = 6          # 기억해 두는 쪽 그림 수
     MODES = ("모든 쪽 공통", "쪽별 편집")
+    CANVAS_BG = ("#d5dae3", "#34383d")      # 쪽 그림 둘레
     HINT = "상자 누르기: 빼기·다시 넣기 · 빈 곳 끌기: 새 상자 · Delete: 선택한 상자 삭제"
 
     def __init__(self, master, app):
-        super().__init__(master, app, "PDF 비식별화",
+        super().__init__(master, app,
                          "1쪽에서 가릴 곳을 끌어 그리면 모든 쪽의 같은 위치가 가려집니다. 쪽마다 다른 곳은 '쪽별 편집'에서 고칩니다.\n"
-                         "※ 위에 덮어 가리는 것이 아니라 그 자리의 글자·그림 자체를 삭제하므로 복구할 수 없습니다. 원본은 그대로 남습니다.")
+                         "덮어 가리는 것이 아니라 그 자리의 글자·그림 자체를 삭제하므로 복구할 수 없습니다. 원본은 그대로 남습니다.")
         self.src = None
         self.doc = None          # 미리보기에 쓰는, 불러올 때 열어 둔 문서
         self.page_count = 0
@@ -52,58 +54,63 @@ class MaskPage(BasePage):
         self.solid = tk.BooleanVar(self, False)
 
         # 아래쪽 버튼 (먼저 배치해 두어야 창이 작아져도 가려지지 않음)
-        bottom = ctk.CTkFrame(self, fg_color="transparent")
-        bottom.pack(side="bottom", pady=(8, 14))
-        ctk.CTkButton(bottom, text="마지막 영역 취소", width=130, height=40, fg_color="#8A94A6",
-                      command=self.undo_rect).pack(side="left", padx=6)
-        self.clear_button = ctk.CTkButton(bottom, text="영역 모두 지우기", width=150, height=40,
-                                          fg_color="#8A94A6", command=self.clear_rects)
+        bottom = ctk.CTkFrame(self)
+        bottom.pack(side="bottom", fill="x", padx=16, pady=(8, 14))
+        self.btn_run = theme.PrimaryButton(bottom, text="비식별화하여 저장", width=200, command=self.run)
+        self.btn_run.pack(side="right")
+        ctk.CTkButton(bottom, text="마지막 영역 취소", width=130, height=theme.BUTTON_H,
+                      command=self.undo_rect).pack(side="left")
+        self.clear_button = ctk.CTkButton(bottom, text="영역 모두 지우기", width=150, height=theme.BUTTON_H,
+                                          command=self.clear_rects)
         self.clear_button.pack(side="left", padx=6)
-        ctk.CTkButton(bottom, text="비식별화하여 저장", height=40, width=200,
-                      fg_color="#1F2A44", hover_color="#33415F",
-                      font=ctk.CTkFont(size=14, weight="bold"),
-                      command=self.run).pack(side="left", padx=(20, 6))
 
-        status = ctk.CTkFrame(self, fg_color="transparent")
-        status.pack(side="bottom", fill="x", padx=28, pady=(4, 0))
-        ctk.CTkLabel(status, text=self.HINT, text_color="#667085", anchor="w",
-                     font=ctk.CTkFont(size=12)).pack(side="left")
-        self.info = ctk.CTkLabel(status, text="", anchor="e", font=ctk.CTkFont(size=12))
+        status = ctk.CTkFrame(self)
+        status.pack(side="bottom", fill="x", padx=16, pady=(4, 0))
+        ctk.CTkLabel(status, text=self.HINT, text_color=theme.SUB, anchor="w",
+                     font=theme.font(12)).pack(side="left")
+        self.info = ctk.CTkLabel(status, text="", anchor="e", font=theme.font(12))
         self.info.pack(side="right")
 
-        r1 = ctk.CTkFrame(self, fg_color="transparent")
-        r1.pack(fill="x", padx=28)
-        ctk.CTkButton(r1, text="PDF 파일 선택", width=130, command=self.load).pack(side="left")
-        self.name = ctk.CTkLabel(r1, text="선택된 파일 없음", text_color="#667085")
-        self.name.pack(side="left", padx=12)
+        form = theme.FormTable(self)
+        form.pack(fill="x", padx=16)
+        cell = form.row("PDF 파일")
+        ctk.CTkButton(cell, text="PDF 파일 선택", width=130, height=theme.BUTTON_H,
+                      command=self.load).pack(side="left")
+        self.name = ctk.CTkLabel(cell, text="선택된 파일 없음", text_color=theme.SUB, justify="left", anchor="w")
+        self.name.pack(side="left", padx=10)
 
-        tools = ctk.CTkFrame(self, fg_color="transparent")
-        tools.pack(fill="x", padx=28, pady=(8, 0))
-        self.mode_switch = ctk.CTkSegmentedButton(
-            tools, values=list(self.MODES), unselected_color="#8A94A6", text_color="white",
-            command=lambda v: self.set_mode(v == self.MODES[1]))
-        self.mode_switch.pack(side="left")
+        cell = form.row("가릴 범위")
+        ctk.CTkCheckBox(cell, text="결과처럼 보기", variable=self.solid, width=110, height=theme.BUTTON_H,
+                        command=self._show_preview, **theme.CHECK).pack(side="right")
+        self.mode_var = tk.StringVar(self, self.MODES[0])
+        self.mode_radios = [
+            ctk.CTkRadioButton(cell, text=mode, variable=self.mode_var, value=mode, width=110,
+                               height=theme.BUTTON_H, command=lambda: self.set_mode(
+                                   self.mode_var.get() == self.MODES[1]), **theme.RADIO)
+            for mode in self.MODES]
+        for radio in self.mode_radios:
+            radio.pack(side="left")
         # 쪽 이동 도구는 쪽별 편집에서만 보입니다.
-        self.nav = ctk.CTkFrame(tools, fg_color="transparent")
-        self.prev_button = ctk.CTkButton(self.nav, text="◀ 이전", width=80,
-                                         command=lambda: self.go(self.index - 1))
+        self.nav = ctk.CTkFrame(cell)
+        small = dict(width=60, height=theme.BUTTON_H)
+        self.prev_button = ctk.CTkButton(self.nav, text="이전", command=lambda: self.go(self.index - 1), **small)
         self.prev_button.pack(side="left", padx=(0, 6))
-        self.page_entry = ctk.CTkEntry(self.nav, width=60, justify="center")
+        self.page_entry = ctk.CTkEntry(self.nav, justify="center", **small)
         self.page_entry.pack(side="left")
         self.page_entry.bind("<Return>", lambda e: self.jump())
         self.total_label = ctk.CTkLabel(self.nav, text="/ 0쪽")
         self.total_label.pack(side="left", padx=6)
-        self.next_button = ctk.CTkButton(self.nav, text="다음 ▶", width=80,
-                                         command=lambda: self.go(self.index + 1))
+        self.next_button = ctk.CTkButton(self.nav, text="다음", command=lambda: self.go(self.index + 1), **small)
         self.next_button.pack(side="left")
-        ctk.CTkCheckBox(tools, text="결과처럼 보기", variable=self.solid,
-                        command=self._show_preview).pack(side="right")
 
-        box = ctk.CTkFrame(self, fg_color="white", corner_radius=10)
-        box.pack(fill="both", expand=True, padx=28, pady=(8, 0))
+        box = tk.Frame(self)
+        theme.paint(box, bg=theme.LINE)
+        box.pack(fill="both", expand=True, padx=16, pady=(8, 0))
         # 캔버스가 요청하는 높이를 작게 두어야 창이 작을 때 아래쪽 버튼이 밀려나지 않습니다.
-        self.cv = tk.Canvas(box, bg="#D5DAE3", highlightthickness=0, cursor="crosshair", height=100)
-        self.cv.pack(fill="both", expand=True, padx=8, pady=8)
+        self.cv = tk.Canvas(box, highlightthickness=0, cursor="crosshair", height=100)
+        theme.paint(self.cv, bg=self.CANVAS_BG)
+        self.cv.pack(fill="both", expand=True, padx=1, pady=1)
+        ctk.AppearanceModeTracker.add(self._retheme, self)
         self.cv.bind("<ButtonPress-1>", self._press)
         self.cv.bind("<B1-Motion>", self._motion)
         self.cv.bind("<ButtonRelease-1>", self._release)
@@ -146,7 +153,7 @@ class MaskPage(BasePage):
         self.index = 0
         self._images = {0: img}
         self.solid.set(False)
-        self.name.configure(text=f"{os.path.basename(p)}  (총 {pages}쪽)")
+        self.name.configure(text=clip_name(f"{os.path.basename(p)}  (총 {pages}쪽)"), text_color=theme.TEXT)
         self.set_mode(False)
 
     def _close_doc(self):
@@ -154,7 +161,14 @@ class MaskPage(BasePage):
             self.doc.close()
             self.doc = None
 
+    def _retheme(self, _mode=None):
+        """화면 밝기가 바뀌면 캔버스의 글자·테두리를 다시 그립니다."""
+        if self._redraw_job:
+            self.after_cancel(self._redraw_job)
+        self._redraw_job = self.after(1, self._show_preview)
+
     def destroy(self):
+        ctk.AppearanceModeTracker.remove(self._retheme)
         if self._redraw_job:
             self.after_cancel(self._redraw_job)
             self._redraw_job = None
@@ -203,8 +217,9 @@ class MaskPage(BasePage):
     def _update_controls(self):
         loaded = self.src is not None
         moving = "normal" if loaded and self.per_page else "disabled"
-        self.mode_switch.configure(state="normal" if loaded else "disabled")
-        self.mode_switch.set(self.MODES[1 if self.per_page else 0])
+        for radio in self.mode_radios:
+            radio.configure(state="normal" if loaded else "disabled")
+        self.mode_var.set(self.MODES[1 if self.per_page else 0])
         self.prev_button.configure(state=moving)
         self.next_button.configure(state=moving)
         self.page_entry.configure(state="normal")
@@ -221,10 +236,10 @@ class MaskPage(BasePage):
 
     def _update_info(self, notice=None):
         if notice:
-            return self.info.configure(text=notice, text_color="#B42318")
+            return self.info.configure(text=notice, text_color=theme.ERROR)
         if self.src and self.solid.get() and not self.per_page and 0 in self.boxes.edited_pages():
             # 공통 화면은 공통 상자만 보여 주므로 1쪽의 저장 결과와 다를 수 있습니다.
-            return self.info.configure(text="1쪽의 실제 결과는 '쪽별 편집'에서 확인", text_color="#B42318")
+            return self.info.configure(text="1쪽의 실제 결과는 '쪽별 편집'에서 확인", text_color=theme.ERROR)
         text = ""
         if self.src:
             text = f"공통 {len(self.boxes.common)}개"
@@ -232,7 +247,7 @@ class MaskPage(BasePage):
             if edited:
                 pages = format_pages(edited, limit=6)
                 text += f" · 쪽별 수정: {pages}" + ("" if pages.endswith("외") else "쪽")
-        self.info.configure(text=text, text_color="#667085")
+        self.info.configure(text=text, text_color=theme.SUB)
 
     # ───────── 화면 그리기 ─────────
     def _render(self, page):
@@ -267,14 +282,14 @@ class MaskPage(BasePage):
         if cw < 20 or ch < 20:
             return
         if self.src is None:
-            self.cv.create_text(cw // 2, ch // 2, fill="#667085", font=(FONT, 13),
+            self.cv.create_text(cw // 2, ch // 2, fill=theme.pick(theme.SUB), font=(FONT, 13),
                                 text="PDF 파일을 선택하거나 이 창 위로 끌어다 놓으세요.\n첫 쪽이 여기에 나타납니다.")
             return
         try:
             img = self._page_image(self.index if self.per_page else 0)
         except Exception:
             # 보이지 않는 쪽에는 상자를 그리지 못하게 view 를 비워 둡니다.
-            self.cv.create_text(cw // 2, ch // 2, fill="#667085", font=(FONT, 13),
+            self.cv.create_text(cw // 2, ch // 2, fill=theme.pick(theme.SUB), font=(FONT, 13),
                                 text="쪽 그림을 만들지 못했습니다.")
             return
         w, h = img.size
@@ -284,7 +299,7 @@ class MaskPage(BasePage):
         self.view = (ox, oy, iw, ih)
         self.tk_img = ImageTk.PhotoImage(img.resize((iw, ih), Image.LANCZOS))
         self.cv.create_image(ox, oy, anchor="nw", image=self.tk_img)
-        self.cv.create_rectangle(ox, oy, ox + iw, oy + ih, outline="#8A94A6")
+        self.cv.create_rectangle(ox, oy, ox + iw, oy + ih, outline=theme.pick(theme.LINE))
         self._draw_boxes()
 
     def _draw_boxes(self):

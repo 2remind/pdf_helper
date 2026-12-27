@@ -5,7 +5,9 @@ import threading
 import customtkinter as ctk
 from tkinterdnd2 import TkinterDnD
 
-from pdfh.common import BG, ICON
+from pdfh import settings
+from pdfh.common import ICON
+from pdfh.ui import theme
 from pdfh.ui.about import show_about
 from pdfh.ui.compress_page import CompressPage
 from pdfh.ui.convert_page import ConvertPage
@@ -15,11 +17,11 @@ from pdfh.ui.organize import OrganizePage
 
 # (키, 버튼 이름, 화면 클래스) - 이 순서대로 왼쪽 메뉴에 표시됩니다.
 MENU = [
-    ("extract", "✂  합치기·분리하기·회전하기", OrganizePage),
-    ("merge", "📎  PDF로 변환하기", ConvertPage),
-    ("mask", "⬛  PDF 비식별화", MaskPage),
-    ("image", "🖼  이미지 변환하기", ImagePage),
-    ("compress", "🗜  용량 줄이기", CompressPage),
+    ("extract", "합치기·분리하기·회전하기", OrganizePage),
+    ("merge", "PDF로 변환하기", ConvertPage),
+    ("mask", "PDF 비식별화", MaskPage),
+    ("image", "이미지 변환하기", ImagePage),
+    ("compress", "용량 줄이기", CompressPage),
 ]
 
 _POLL_MS = 30
@@ -36,42 +38,55 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
         self._calls = queue.SimpleQueue()   # 다른 스레드가 화면 스레드에 맡긴 일
         self.jobs = 0                       # 실행 중인 백그라운드 작업 수
 
-        side = ctk.CTkFrame(self, width=220, corner_radius=0, fg_color="#1F2A44")
-        side.pack(side="left", fill="y")
-        side.pack_propagate(False)
-        ctk.CTkLabel(side, text="PDF 편집 도우미", text_color="white",
-                     font=ctk.CTkFont(size=22, weight="bold")).pack(pady=(30, 24))
+        self.appearance = settings.load_appearance(settings.settings_file())
+        ctk.set_appearance_mode(self.appearance)
 
-        ctk.CTkButton(side, text="ⓘ  정보·라이선스", anchor="w", height=36, fg_color="transparent",
-                      hover_color="#33415F", command=lambda: show_about(self)
-                      ).pack(side="bottom", fill="x", padx=8, pady=8)
-
-        main = ctk.CTkFrame(self, corner_radius=0, fg_color=BG)
-        main.pack(side="left", fill="both", expand=True)
-        bar = ctk.CTkFrame(main, height=36, fg_color="white", corner_radius=0)
+        # 상태 줄은 창 전체 폭. 먼저 배치해 두어야 창이 작아져도 가려지지 않습니다.
+        bar = ctk.CTkFrame(self, height=36)
         bar.pack(side="bottom", fill="x")
-        self.status = ctk.CTkLabel(bar, text="준비됨", text_color="#667085", anchor="w")
-        self.status.pack(side="left", padx=16)
+        theme.line(self).pack(side="bottom", fill="x")
+        self.btn_mode = theme.ModeButton(bar, self.appearance, command=self.set_appearance)
+        self.btn_mode.pack(side="left", padx=(12, 0), pady=4)
+        self.status = ctk.CTkLabel(bar, text="준비됨", font=theme.font(12), text_color=theme.SUB, anchor="w")
+        self.status.pack(side="left", padx=12)
         self.progress = ctk.CTkProgressBar(bar, mode="indeterminate", width=220)
         self._determinate = False
+
+        side = ctk.CTkFrame(self, width=205)
+        side.pack(side="left", fill="y")
+        side.pack_propagate(False)
+        theme.line(self, vertical=True).pack(side="left", fill="y")
+        about = dict(anchor="w", height=40, border_width=0, border_spacing=12)
+        ctk.CTkButton(side, text="정보·라이선스", command=lambda: show_about(self), **about
+                      ).pack(side="bottom", fill="x")
+        theme.line(side).pack(side="bottom", fill="x")
+
+        main = ctk.CTkFrame(self)
+        main.pack(side="left", fill="both", expand=True)
 
         self.pages, self.buttons = {}, {}
         menu = MENU if menu is None else menu
         for key, label, cls in menu:
             self.pages[key] = cls(main, self)
-            button = ctk.CTkButton(side, text=label, anchor="w", height=44, corner_radius=8,
-                                   fg_color="transparent", hover_color="#33415F",
-                                   font=ctk.CTkFont(size=14), command=lambda k=key: self.show(k))
-            button.pack(fill="x", padx=8, pady=3)
+            button = ctk.CTkButton(side, text=label, command=lambda k=key: self.show(k), **about)
+            button.pack(fill="x")
+            theme.line(side).pack(fill="x")
             self.buttons[key] = button
         if menu:
             self.show(menu[0][0])
         self._poll_job = self.after(_POLL_MS, self._run_calls)
 
+    def set_appearance(self, mode):
+        self.appearance = mode
+        settings.save_appearance(settings.settings_file(), mode)
+
     def show(self, key):
         for k, page in self.pages.items():
             page.pack_forget()
-            self.buttons[k].configure(fg_color="#3B8ED0" if k == key else "transparent")
+            chosen = k == key
+            self.buttons[k].configure(fg_color=theme.HEAD_BG if chosen else theme.BG,
+                                      hover_color=theme.HEAD_BG if chosen else theme.HOVER,
+                                      font=theme.font(13, "bold" if chosen else "normal"))
         self.pages[key].pack(fill="both", expand=True)
 
     def destroy(self):
@@ -121,7 +136,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
         self.status.configure(text=msg)
         self._determinate = False
         self.progress.configure(mode="indeterminate")
-        self.progress.pack(side="right", padx=16)
+        self.progress.pack(side="right", padx=16, before=self.status)   # 긴 상태 글에 밀리지 않게
         self.progress.start()
 
         def target():
