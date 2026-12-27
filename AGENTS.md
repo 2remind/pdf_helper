@@ -10,7 +10,7 @@ PDF 합치기·분리·회전·변환·비식별화·용량 줄이기를 하는 
 |---|---|
 | `pdf_helper.py` | 진입점 |
 | `build.bat` | PyInstaller 빌드. 쓰지 않는 모듈을 제외해 exe 크기를 줄임 |
-| `build_all.bat`, `tools/build_all.py` | 필요한 도구를 확인한 뒤 exe와 스토어 MSIX를 한 번에 만듦. 인증서 등록·스토어 제출은 하지 않음 |
+| `build_all.bat`, `tools/build_all.py` | 필요한 도구를 확인한 뒤 exe와 스토어 MSIX를 한 번에 만듦. 끝나면 `dist\`에는 exe만, `dist\msix\`에는 `.msix`만 남기고 나머지는 `build\leftover\`로 옮김. 인증서 등록·스토어 제출은 하지 않음 |
 | `msix/`, `tools/make_msix.py` | Microsoft Store용 MSIX 만들기 (`build.bat` 다음에 실행) |
 | `LICENSE`, `THIRD_PARTY_NOTICES.txt` | exe·MSIX에 함께 넣는 라이선스 (`tools/make_notices.py`로 생성) |
 | `docs/store_listing.md` | 스토어 제출 문구 |
