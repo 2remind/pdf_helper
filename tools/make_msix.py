@@ -1,11 +1,13 @@
-"""Microsoft Store 제출용 MSIX를 만든다.
+"""Microsoft Store 제출용 MSIX를 만든다. 앱마다 다른 값은 msix/app.json 에 있다.
+
+원본: dev 저장소의 `# build`. 앱 저장소의 복사본은 직접 고치지 않고, 원본을 고친 뒤 `python "# build/sync.py"`로 넣는다.
 
 사용법 (저장소 최상위에서):
   python tools/make_msix.py              # 제출용: msix/identity.json 값으로 만들고 서명하지 않는다(스토어가 서명).
-  python tools/make_msix.py --test       # 로컬 설치 점검용: 임시 신원 + 자체 서명 인증서(build/msix/ 안 .pfx/.cer)로 서명한다.
-  python tools/make_msix.py --exe <경로>  # 기본 dist\\pdf_helper.exe 대신 다른 exe를 담는다.
+  python tools/make_msix.py --test       # 로컬 설치 점검용: 임시 신원 + 자체 서명 인증서(build/msix/ 안 .cer)로 서명한다.
+  python tools/make_msix.py --exe <경로>  # 기본 dist\\<exe> 대신 다른 exe를 담는다.
 
-전제: 먼저 "build.bat" 로 exe를 빌드해 두었고, Windows SDK(MakeAppx, SignTool)와 Pillow(아이콘 크기 변환)가 있다.
+전제: 먼저 build.bat 으로 exe를 빌드해 두었고, Windows SDK(MakeAppx, SignTool)와 Pillow(아이콘 크기 변환)가 있다.
 이 스크립트는 인증서를 PC의 인증서 저장소에 등록하지 않는다. --test 로 만든 MSIX를 설치하려면 사용자가 직접
 build/msix/test_cert.cer 를 '신뢰할 수 있는 사람' 저장소에 등록해야 한다(끝에 안내를 출력한다).
 """
@@ -24,14 +26,13 @@ from xml.sax.saxutils import escape
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "dist" / "msix"  # 제출용 .msix만 둔다
 WORK = ROOT / "build" / "msix"  # 작업 폴더와 점검용 산출물
-ICON = ROOT / "pdf_helper.ico"
-EXE_NAME = "pdf_helper.exe"
-BG = "#1F2A44"
-DEFAULT_DISPLAY_NAME = "PDF 도우미"
-DEFAULT_DESCRIPTION = "PDF 합치기·분리·회전·변환·비식별화·용량 줄이기를 하는 프로그램"
+APP = json.loads((ROOT / "msix" / "app.json").read_text(encoding="utf-8"))
+ICON = ROOT / APP["icon"]
+EXE_NAME = APP["exe"]
+BG = APP["background"]
 TEST_IDENTITY = {
-    "name": "PdfHelper.LocalTest",
-    "publisher": "CN=PdfHelperLocalTest",
+    "name": APP["test_name"],
+    "publisher": "CN=" + APP["test_name"].replace(".", ""),
     "publisher_display_name": "로컬 점검",
 }
 
@@ -52,7 +53,7 @@ MANIFEST = """<?xml version="1.0" encoding="utf-8"?>
 <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
          xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
          xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-         IgnorableNamespaces="uap rescap">
+         {desktop_ns}IgnorableNamespaces="uap rescap{desktop}">
   <Identity Name="{name}" Publisher="{publisher}" Version="{version}" ProcessorArchitecture="x64"/>
   <Properties>
     <DisplayName>{display_name}</DisplayName>
@@ -76,7 +77,7 @@ MANIFEST = """<?xml version="1.0" encoding="utf-8"?>
                          Square71x71Logo="Assets\\Square71x71Logo.png"
                          Square310x310Logo="Assets\\Square310x310Logo.png"/>
         <uap:SplashScreen Image="Assets\\SplashScreen.png"/>
-      </uap:VisualElements>
+      </uap:VisualElements>{extensions}
     </Application>
   </Applications>
   <Capabilities>
@@ -84,6 +85,15 @@ MANIFEST = """<?xml version="1.0" encoding="utf-8"?>
   </Capabilities>
 </Package>
 """
+
+DESKTOP_NS = 'xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"\n         '
+
+STARTUP = """
+      <Extensions>
+        <desktop:Extension Category="windows.startupTask" Executable="{exe}" EntryPoint="Windows.FullTrustApplication">
+          <desktop:StartupTask TaskId="{task}" Enabled="true" DisplayName="{display_name}"/>
+        </desktop:Extension>
+      </Extensions>"""
 
 
 def msix_version(version: str) -> str:
@@ -96,9 +106,33 @@ def msix_version(version: str) -> str:
 def build_manifest(ident: dict, version: str) -> str:
     """AppxManifest.xml 내용. version은 x.y.z 형식(내부에서 4자리로 바꾼다)."""
     fields = {k: escape(str(v), {'"': "&quot;"}) for k, v in ident.items() if not k.startswith("_")}
-    fields.setdefault("display_name", escape(DEFAULT_DISPLAY_NAME))
-    fields.setdefault("description", escape(DEFAULT_DESCRIPTION))
-    return MANIFEST.format(version=msix_version(version), bg=BG, exe=EXE_NAME, **fields)
+    fields.setdefault("display_name", escape(APP["display_name"]))
+    fields.setdefault("description", escape(APP["description"]))
+    task = APP.get("startup_task")
+    desktop = bool(task) or APP.get("desktop_namespace", False)
+    extensions = STARTUP.format(exe=EXE_NAME, task=task, display_name=fields["display_name"]) if task else ""
+    return MANIFEST.format(version=msix_version(version), bg=BG, exe=EXE_NAME, extensions=extensions,
+                           desktop_ns=DESKTOP_NS if desktop else "", desktop=" desktop" if desktop else "", **fields)
+
+
+def app_version() -> str:
+    """버전의 원본 파일(app.json 의 version_file)에서 x.y.z를 읽는다."""
+    source = (ROOT / APP["version_file"]).read_text(encoding="utf-8-sig")
+    found = re.search(APP["version_pattern"], source, re.M)
+    if not found:
+        sys.exit(f"{APP['version_file']} 에서 버전을 찾지 못했습니다(msix/app.json 의 version_pattern).")
+    return found.group(1)
+
+
+def check_bundled_data(names) -> None:
+    """exe에 꼭 있어야 할 파일이 없거나 넣으면 안 되는 형식이 들어 있으면 멈춘다(실명 자료가 스토어로 나가지 않게)."""
+    rule = APP["exe_data"]
+    names = list(names)
+    missing = [n for n in rule["required"] if n not in names]
+    banned = sorted(n for n in names if n.lower().endswith(tuple(rule["forbidden"])))
+    if missing or banned:
+        sys.exit(f"exe에 든 파일이 맞지 않습니다. 없는 파일: {', '.join(missing) or '없음'}, "
+                 f"넣으면 안 되는 파일: {', '.join(banned) or '없음'}. 저장소 폴더를 확인한 뒤 build.bat 으로 다시 빌드하세요.")
 
 
 def find_sdk_tool(name: str) -> Path:
@@ -150,7 +184,7 @@ def make_test_cert(publisher: str) -> Path:
     # New-SelfSignedCertificate 는 CurrentUser\My 에 임시로 만들므로, 내보낸 뒤 바로 지운다.
     ps = (
         f"$c = New-SelfSignedCertificate -Type Custom -Subject '{publisher}' -KeyUsage DigitalSignature "
-        "-FriendlyName 'PdfHelper local test' -CertStoreLocation 'Cert:\\CurrentUser\\My' "
+        f"-FriendlyName '{Path(EXE_NAME).stem} local test' -CertStoreLocation 'Cert:\\CurrentUser\\My' "
         "-TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3','2.5.29.19={text}'); "
         "try { $pw = ConvertTo-SecureString -String 'test' -Force -AsPlainText; "
         f"Export-PfxCertificate -Cert $c -FilePath '{pfx}' -Password $pw | Out-Null; "
@@ -164,29 +198,31 @@ def make_test_cert(publisher: str) -> Path:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--test", action="store_true", help="로컬 설치 점검용(임시 신원 + 자체 서명)")
-    ap.add_argument("--exe", default=str(ROOT / "dist" / EXE_NAME), help="담을 exe 경로(기본 dist\\pdf_helper.exe)")
+    ap.add_argument("--exe", default=str(ROOT / "dist" / EXE_NAME), help="담을 exe 경로(기본 dist\\<exe>)")
     args = ap.parse_args()
 
     exe = Path(args.exe)
     if not exe.exists():
-        sys.exit(f"{exe} 가 없습니다. 먼저 build.bat 를 실행하세요.")
+        sys.exit(f"{exe} 가 없습니다. 먼저 build.bat 을 실행하세요.")
+    if "exe_data" in APP:
+        from PyInstaller.archive.readers import CArchiveReader
+        check_bundled_data(CArchiveReader(str(exe)).toc)
     ident = load_identity(args.test)
-    source = (ROOT / "pdfh" / "__init__.py").read_text(encoding="utf-8")
-    version = re.search(r'__version__ = "([^"]+)"', source).group(1)
+    version = app_version()
 
     OUT.mkdir(parents=True, exist_ok=True)
     stage = WORK / "stage"
     shutil.rmtree(stage, ignore_errors=True)
     stage.mkdir(parents=True)
     shutil.copy2(exe, stage / EXE_NAME)
-    for name in ("LICENSE", "THIRD_PARTY_NOTICES.txt"):
-        shutil.copy2(ROOT / name, stage / name)
+    for source, name in APP.get("files", {}).items():
+        shutil.copy2(ROOT / source, stage / name)
     make_assets(stage / "Assets")
     (stage / "AppxManifest.xml").write_text(build_manifest(ident, version), encoding="utf-8")
 
     out = WORK if args.test else OUT
     out.mkdir(parents=True, exist_ok=True)
-    msix = out / (f"PdfHelper-{version}" + ("-test" if args.test else "") + ".msix")
+    msix = out / (APP["msix_name"].format(version=version) + ("-test" if args.test else "") + ".msix")
     msix.unlink(missing_ok=True)
     subprocess.run([str(find_sdk_tool("makeappx")), "pack", "/d", str(stage), "/p", str(msix), "/o"], check=True)
 
@@ -200,8 +236,8 @@ def main() -> None:
         print("\n점검 설치 안내(이 스크립트는 인증서를 등록하지 않았습니다):")
         print(f"  등록: 관리자 PowerShell에서  Import-Certificate -FilePath '{cer}' -CertStoreLocation Cert:\\LocalMachine\\TrustedPeople")
         print(f"  설치: Add-AppxPackage '{msix}'")
-        print("  제거: Get-AppxPackage PdfHelper.LocalTest | Remove-AppxPackage  그리고  "
-              "Get-ChildItem Cert:\\LocalMachine\\TrustedPeople | ? Subject -eq 'CN=PdfHelperLocalTest' | Remove-Item")
+        print(f"  제거: Get-AppxPackage {TEST_IDENTITY['name']} | Remove-AppxPackage  그리고  "
+              f"Get-ChildItem Cert:\\LocalMachine\\TrustedPeople | ? Subject -eq '{TEST_IDENTITY['publisher']}' | Remove-Item")
     print(f"완료: {msix}")
 
 
