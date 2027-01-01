@@ -31,7 +31,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
     def __init__(self, menu=None):
         super().__init__()
         self.TkdndVersion = TkinterDnD._require(self)  # 드래그앤드롭 기능 켜기
-        self.title("PDF 편집 도우미")
+        self.title("Moon PDF")
         self.iconbitmap(default=ICON)       # 안 정하면 CustomTkinter 기본 아이콘이 뜹니다.
         self.geometry("1240x760")
         self.minsize(1100, 680)

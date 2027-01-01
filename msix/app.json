@@ -1,6 +1,6 @@
 {
   "exe": "pdf_helper.exe",
-  "display_name": "PDF 도우미",
+  "display_name": "Moon PDF",
   "description": "PDF 합치기·분리·회전·변환·비식별화·용량 줄이기를 하는 프로그램",
   "test_name": "PdfHelper.LocalTest",
   "background": "#1F2A44",

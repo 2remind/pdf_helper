@@ -11,7 +11,7 @@ from pdfh.ui import theme
 
 SOURCE_URL = f"https://github.com/2remind/pdf_helper/releases/tag/v{__version__}"
 NOTICE = (
-    f"PDF 편집 도우미 {__version__}\n"
+    f"Moon PDF {__version__}\n"
     "Copyright (C) 2026 2remind\n\n"
     "이 프로그램은 자유 소프트웨어이며, GNU Affero General Public License v3.0\n"
     "(AGPL-3.0) 조건에 따라 다시 배포하거나 고칠 수 있습니다.\n"

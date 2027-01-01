@@ -1,4 +1,4 @@
-# 📄 PDF 편집 도우미
+# 📄 Moon PDF
 
 ## 📥 다운로드 및 설치 방법
 
@@ -6,7 +6,7 @@
 
 ### 설치 및 실행
 
-1. 위 링크를 눌러 Microsoft 스토어 페이지에서 **설치**합니다. (스토어에서 "PDF 편집 도우미"를 검색해도 됩니다.)
+1. 위 링크를 눌러 Microsoft 스토어 페이지에서 **설치**합니다. (스토어에서 "Moon PDF"를 검색해도 됩니다.)
 2. 설치가 끝나면 시작 메뉴에서 실행합니다. 업데이트는 스토어가 해 줍니다.
 
 소스 코드와 각 버전의 exe는 [GitHub Releases](https://github.com/2remind/pdf_helper/releases/latest)에서도 받을 수 있습니다. exe를 내려받아 쓸 때 **"Windows의 PC 보호"** 경고창이 뜨면 **추가 정보** → **실행**을 누릅니다. (서명되지 않은 개인 제작 프로그램이라 나오는 경고입니다.)
@@ -20,7 +20,7 @@ PDF 합치기 · 분리하기 · 회전하기 · 변환 · 비식별화 · 용�
 
 > 현재 버전: **3.5.0**
 
-![PDF 도우미 실행 화면](images/screenshot.png)
+![Moon PDF 실행 화면](images/screenshot.png)
 
 ---
 
