@@ -3,7 +3,7 @@
 **Generated:** 2026-12-06 · **Updated:** 2026-12-06
 
 ## Purpose
-PDF 합치기·분리·회전·변환·비식별화·용량 줄이기를 하는 Windows 프로그램(Moon PDF)입니다.
+PDF 합치기·분리·회전·변환·비식별화·용량 줄이기를 하는 Windows 프로그램(Moon PDF편집기)입니다.
 
 ## Key Files
 | File | 설명 |

@@ -35,8 +35,8 @@ def section(title, *bodies):
 
 def build():
     parts = [
-        "Moon PDF에 포함된 오픈소스 소프트웨어 고지\n"
-        "Moon PDF 자체는 GNU AGPL-3.0 으로 배포합니다(LICENSE 파일).\n"
+        "Moon PDF편집기에 포함된 오픈소스 소프트웨어 고지\n"
+        "Moon PDF편집기 자체는 GNU AGPL-3.0 으로 배포합니다(LICENSE 파일).\n"
     ]
     for name, license_name, url in PACKAGES:
         dist = metadata.distribution(name)

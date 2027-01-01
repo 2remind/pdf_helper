@@ -15,7 +15,7 @@ def test_menu_switch():
     win = App(menu=[("a", "가", Blank), ("b", "나", Blank)])
     win.geometry(OFFSCREEN)
     pump(win, 0.2)
-    assert win.title() == "Moon PDF" and win.pages["a"].winfo_ismapped()
+    assert win.title() == "Moon PDF편집기" and win.pages["a"].winfo_ismapped()
     win.show("b")
     pump(win, 0.1)
     assert win.pages["b"].winfo_ismapped() and not win.pages["a"].winfo_ismapped()

@@ -1,2 +1,2 @@
-"""Moon PDF."""
-__version__ = "3.5.1"
+"""Moon PDF편집기."""
+__version__ = "3.5.2"
