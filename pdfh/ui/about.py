@@ -9,7 +9,7 @@ from pdfh import __version__
 from pdfh.common import ICON
 from pdfh.ui import theme
 
-SOURCE_URL = f"https://github.com/2remind/pdf_helper/releases/tag/v{__version__}"
+SOURCE_URL = f"https://github.com/2remind/moon_pdf/releases/tag/v{__version__}"
 NOTICE = (
     f"Moon PDF편집기 {__version__}\n"
     "Copyright (C) 2026 2remind\n\n"

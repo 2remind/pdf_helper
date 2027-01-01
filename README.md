@@ -9,7 +9,7 @@
 1. 위 링크를 눌러 Microsoft 스토어 페이지에서 **설치**합니다. (스토어에서 "Moon PDF편집기"를 검색해도 됩니다.)
 2. 설치가 끝나면 시작 메뉴에서 실행합니다. 업데이트는 스토어가 해 줍니다.
 
-소스 코드와 각 버전의 exe는 [GitHub Releases](https://github.com/2remind/pdf_helper/releases/latest)에서도 받을 수 있습니다. exe를 내려받아 쓸 때 **"Windows의 PC 보호"** 경고창이 뜨면 **추가 정보** → **실행**을 누릅니다. (서명되지 않은 개인 제작 프로그램이라 나오는 경고입니다.)
+소스 코드와 각 버전의 exe는 [GitHub Releases](https://github.com/2remind/moon_pdf/releases/latest)에서도 받을 수 있습니다. exe를 내려받아 쓸 때 **"Windows의 PC 보호"** 경고창이 뜨면 **추가 정보** → **실행**을 누릅니다. (서명되지 않은 개인 제작 프로그램이라 나오는 경고입니다.)
 
 한글·엑셀·워드·파워포인트 파일을 PDF로 변환하려면 해당 프로그램이 PC에 설치되어 있어야 합니다. ([사용 환경](#-사용-환경))
 

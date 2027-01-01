@@ -27,6 +27,6 @@
 
 ## 4. 문의
 
-<https://github.com/2remind/pdf_helper/issues>
+<https://github.com/2remind/moon_pdf/issues>
 
 이슈는 누구나 볼 수 있으므로 개인정보가 든 문서나 화면은 올리지 마세요.

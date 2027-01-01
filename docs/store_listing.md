@@ -13,9 +13,9 @@
 | 판매 시장 | 대한민국 |
 | 검색 기능 | 공개 (스토어에서 검색됨) |
 | 지원 언어 | 한국어 |
-| 지원 연락처 | https://github.com/2remind/pdf_helper/issues |
-| 웹사이트 | https://github.com/2remind/pdf_helper |
-| 개인정보처리방침 URL | https://github.com/2remind/pdf_helper/blob/main/docs/privacy.md |
+| 지원 연락처 | https://github.com/2remind/moon_pdf/issues |
+| 웹사이트 | https://github.com/2remind/moon_pdf |
+| 개인정보처리방침 URL | https://github.com/2remind/moon_pdf/blob/main/docs/privacy.md |
 | 개인정보 접근·수집·전송 질문 | 예(사용자가 고른 문서를 읽으므로). 방침 URL을 함께 낸다 |
 | 키워드 (최대 7개) | PDF, PDF 합치기, PDF 분리, PDF 변환, 비식별화, PDF 압축, 한글 PDF |
 
@@ -43,7 +43,7 @@ PDF 작업을 내 컴퓨터에서 처리하는 프로그램입니다. 파일을 
 
 ■ 오픈소스
 이 프로그램은 GNU AGPL-3.0 으로 배포하는 자유 소프트웨어입니다. 이 버전의 소스코드:
-https://github.com/2remind/pdf_helper/releases/tag/v3.5.2
+https://github.com/2remind/moon_pdf/releases/tag/v3.5.2
 
 ## 4. 새로운 기능
 
@@ -54,7 +54,7 @@ v3.5.2
 
 스토어의 표준 사용 조건 대신 AGPL 을 적용하기 위해 아래를 넣는다.
 
-> 이 프로그램은 GNU Affero General Public License v3.0 (AGPL-3.0)에 따라 사용 허가됩니다. 전문: https://www.gnu.org/licenses/agpl-3.0.html 소스코드: https://github.com/2remind/pdf_helper/releases/tag/v3.5.2
+> 이 프로그램은 GNU Affero General Public License v3.0 (AGPL-3.0)에 따라 사용 허가됩니다. 전문: https://www.gnu.org/licenses/agpl-3.0.html 소스코드: https://github.com/2remind/moon_pdf/releases/tag/v3.5.2
 
 저작권 표시: `© 2026 2remind`
 
