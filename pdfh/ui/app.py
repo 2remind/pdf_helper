@@ -33,6 +33,7 @@ class App(ctk.CTk, TkinterDnD.DnDWrapper):
         self.TkdndVersion = TkinterDnD._require(self)  # 드래그앤드롭 기능 켜기
         self.title("Moon PDF")
         self.iconbitmap(default=ICON)       # 안 정하면 CustomTkinter 기본 아이콘이 뜹니다.
+        self.after(500, self.iconbitmap, ICON)   # 창이 뜬 뒤 다시 보내야 작업 표시줄이 새로 읽습니다.
         self.geometry("1240x760")
         self.minsize(1100, 680)
         self._calls = queue.SimpleQueue()   # 다른 스레드가 화면 스레드에 맡긴 일
