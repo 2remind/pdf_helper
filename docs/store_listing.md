@@ -13,9 +13,9 @@
 | 판매 시장 | 대한민국 |
 | 검색 기능 | 공개 (스토어에서 검색됨) |
 | 지원 언어 | 한국어 |
-| 지원 연락처 | https://github.com/2remind/moon_pdf/issues |
-| 웹사이트 | https://github.com/2remind/moon_pdf |
-| 개인정보처리방침 URL | https://github.com/2remind/moon_pdf/blob/main/docs/privacy.md |
+| 지원 연락처 | https://tworemind.com/programs/pdf-helper/#comments |
+| 웹사이트 | https://tworemind.com/programs/pdf-helper/ |
+| 개인정보처리방침 URL | https://tworemind.com/privacy/pdf-helper/ |
 | 개인정보 접근·수집·전송 질문 | 예(사용자가 고른 문서를 읽으므로). 방침 URL을 함께 낸다 |
 | 키워드 (최대 7개) | PDF, PDF 합치기, PDF 분리, PDF 변환, 비식별화, PDF 압축, 한글 PDF |
 
